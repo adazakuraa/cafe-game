@@ -15,7 +15,7 @@ const night: Palette = {
   far: '#33307a', town: ['#3a3270', '#2c2862', '#463a7a'], roof: ['#1a1846', '#2a1c4e', '#1c2050'], near: '#100e30', rim: '#8a86d8', lit: '#ffd278',
 };
 
-const palettes: Record<ViewTime, Palette> = {
+export const palettes: Record<ViewTime, Palette> = {
   morning: {
     sky: ['#2c6cb8', '#3c86cc', '#589ed8', '#7ab8e0', '#a8d2e2', '#e8d8ac'], cloud: ['#e4e8e4', '#c4d8e8', '#86aed4'],
     orb: ['#dcecf4', '#a4c4e0'], halo: '#8cc0e4', isle: ['#5c9c5c', '#6a6c94'], sea: ['#3c8cb4', '#226494'], glint: '#d4ecec',
