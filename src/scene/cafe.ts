@@ -210,6 +210,9 @@ export function createCafe(canvas: HTMLCanvasElement) {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
     camera.aspect = w / h;
+    // 横に見える幅を固定し、画面が縦に長いほど上下を広く見せる(左右が切れない)
+    const halfWidth = 0.238;
+    camera.fov = THREE.MathUtils.clamp((Math.atan(halfWidth / camera.aspect) * 360) / Math.PI, 34, 42);
     camera.updateProjectionMatrix();
     post.setSize(w, h, Math.min(devicePixelRatio, 2));
   }).observe(canvas);
@@ -218,7 +221,7 @@ export function createCafe(canvas: HTMLCanvasElement) {
     const t = still.matches ? 0 : ms / 1000;
     // 視点をわずかに動かすと、手前と奥がずれて奥行きが出る
     eye.lerp(still.matches ? eye.set(0, 0) : pointer, 0.05);
-    camera.position.set(eye.x * 0.28 + Math.sin(t * 0.23) * 0.05, 2.16 - eye.y * 0.1 + Math.sin(t * 0.31) * 0.015, 3.65);
+    camera.position.set(eye.x * 0.14 + Math.sin(t * 0.23) * 0.05, 2.16 - eye.y * 0.1 + Math.sin(t * 0.31) * 0.015, 3.65);
     camera.lookAt(0, 1.72, -0.9);
     guest.position.y = guestY + (Math.sin(t * 1.4) > 0.6 ? -PX : 0);
     rain.position.y = -((t * 2.2) % 0.5);

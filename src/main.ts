@@ -4,19 +4,20 @@ import { createCafe, times, type TimeId } from './scene/cafe';
 import { rooms, type RoomId } from './scene/rooms';
 import { guests } from './data/guests';
 
-const state: { time: TimeId; guest: GuestId; node: string; room: RoomId } = { time: 'evening', guest: 'yuno', node: 'start', room: 'door' };
+const state: { time: TimeId; guest: GuestId; node: string; room: RoomId } = { time: 'evening', guest: 'yuno', node: 'start', room: 'p1' };
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
-  <header class="picker">
-    <div class="switch plans" role="group" aria-label="店内の候補"></div>
-    <div class="switch times" role="group" aria-label="時間帯(見本の切り替え)"></div>
-  </header>
   <div class="stage">
     <canvas role="img"></canvas>
+    <button type="button" class="toggle" aria-expanded="false">見本</button>
+    <div class="panel" hidden>
+      <div class="switch plans" role="group" aria-label="店内の候補"></div>
+      <div class="switch times" role="group" aria-label="時間帯"></div>
+      <div class="switch tabs" role="group" aria-label="客"></div>
+    </div>
   </div>
   <div class="talk">
-    <div class="switch tabs" role="group" aria-label="客(見本の切り替え)"></div>
     <div class="box" aria-live="polite"><div class="name"></div><p class="line"></p></div>
     <div class="choices"></div>
   </div>`;
@@ -62,5 +63,13 @@ function render(): void {
   $('.choices').replaceChildren(...node.choices.map(([label, next]) =>
     button(label, null, () => { state.node = next; render(); })));
 }
+
+// 見本の切り替え。本番の画面には出さないので、場所を取らないよう重ねて表示する。
+const toggle = $<HTMLButtonElement>('.toggle');
+toggle.addEventListener('click', () => {
+  const panel = $<HTMLElement>('.panel');
+  panel.hidden = !panel.hidden;
+  toggle.setAttribute('aria-expanded', String(!panel.hidden));
+});
 
 render();
