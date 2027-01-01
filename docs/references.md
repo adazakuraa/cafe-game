@@ -8,4 +8,4 @@
 | [omer-metin の character-design](https://github.com/omer-metin/skills-for-antigravity/tree/main/skills/character-design)(Apache-2.0) | 第三者。AIで整形された変換物 | SKILL.md のみ | シルエット→色→細部の順に読める。丸・三角・四角で性格を伝える |
 | Anthropic の frontend-design スキル | 環境に入っている公式プラグイン | 全文 | 題材に根ざした配色と書体。装飾を絞る |
 
-ドリンクづくりを作るときは、同じ sakurai-skill の手応えの項目(成功の瞬間の一瞬の停止、待ち時間を削る)を読み直す。
+ドリンクづくりの試作(`prototypes/brew/`)では、同じ sakurai-skill の references の effects と gameplay も読み、成功の一拍の停止と火花、失敗の軽い揺れ、すぐやり直せることを取り入れた。

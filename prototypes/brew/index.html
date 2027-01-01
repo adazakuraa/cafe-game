@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>珈琲を淹れる 5案</title>
+<meta name="claude:search" content="喫茶店で珈琲を淹れるミニゲームの試作を5つ遊び比べるページ。サイフォン、ペーパードリップ、ネル、フレンチプレス、水出しの5案に、それぞれ5つのメニューがある。指で混ぜる、注ぐ、挽く、押すなどを操作するドット絵のゲーム。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--ink:#2c1e18;--paper:#efe4c8;--wood:#33201a;--brass:#c39447}
+*{box-sizing:border-box}
+html,body{margin:0;background:#1c120f;color:var(--paper);font-family:'Hiragino Sans','Noto Sans JP',sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+main{max-width:440px;margin:0 auto;padding:max(8px,env(safe-area-inset-top)) 10px max(24px,env(safe-area-inset-bottom));background:var(--wood);min-height:100vh}
+button{font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation;color:var(--paper);background:transparent;border:1.5px solid var(--brass)}
+button:focus-visible{outline:3px solid #f0c46a;outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.row button{min-height:44px;padding:2px;border-radius:6px;font-size:11px;line-height:1.3}
+.row button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#menus{margin-top:6px}
+#menus button{border-radius:22px;border-width:1px;font-weight:400}
+.order{margin:8px 0;padding:8px 12px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:4px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px #8a6a3f,0 0 0 2px var(--brass);font-family:'Hiragino Mincho ProN','Noto Serif JP',serif;font-size:14px;line-height:1.6;min-height:64px}
+.order b{color:#6e2f5c;margin-right:6px}
+#steps{display:flex;gap:4px;font-size:11px;margin:0 0 4px;padding:0;list-style:none}
+#steps li{flex:1;text-align:center;border-bottom:3px solid #6a4a33;padding-bottom:2px;opacity:.6}
+#steps li.on{opacity:1;border-color:#f0c46a}
+#steps li.done{border-color:var(--brass);opacity:.9}
+.stage{position:relative;border:2px solid var(--brass);border-radius:6px;overflow:hidden;line-height:0}
+canvas{width:100%;height:auto;image-rendering:pixelated;touch-action:none}
+#result{position:absolute;inset:auto 8px 8px;padding:10px 12px;background:rgba(44,30,24,.95);border:1.5px solid var(--brass);border-radius:6px;line-height:1.6;font-size:14px}
+#result[hidden]{display:none}
+#result strong{font-size:18px;color:#f0c46a}
+#hint{min-height:3em;margin:6px 2px;font-size:14px;line-height:1.5;text-align:center}
+#act{display:block;width:100%;min-height:60px;border-radius:30px;background:#6b3f28;font-size:17px;touch-action:none}
+#act:disabled{opacity:.35}
+#act.held{background:var(--brass);color:var(--ink)}
+.sub{display:flex;gap:6px;margin-top:8px}
+.sub button{flex:1;min-height:40px;border-radius:20px;font-size:13px}
+.about{margin-top:12px;font-size:13px;line-height:1.7;border-top:1px solid #6a4a33;padding-top:8px}
+.about h2{font-size:15px;margin:0 0 4px}
+.about dt{color:#f0c46a}.about dd{margin:0 0 6px}
+</style>
+</head>
+<body>
+<main>
+<nav class="row" id="games" aria-label="案"></nav>
+<nav class="row" id="menus" aria-label="メニュー"></nav>
+<div class="order" id="order"></div>
+<ol id="steps"></ol>
+<div class="stage"><canvas id="c" width="192" height="200" aria-label="淹れる手元"></canvas><div id="result" hidden></div></div>
+<p id="hint" aria-live="polite"></p>
+<button id="act"></button>
+<div class="sub"><button id="retry">最初から</button><button id="next">次のメニュー</button><button id="sound" aria-pressed="true">音 あり</button></div>
+<section class="about" id="about"></section>
+</main>
+<script>
+'use strict';
+/* ───── 文章とメニュー ───── */
+const GUESTS={y:['ユノ','#6e2f5c'],t:['テオ','#47602c'],b:['バルド','#2c4763']};
+const GAMES=[
+{id:'siphon',tab:'A<br>サイフォン',name:'A案 火と竹べら(サイフォン)',
+ about:{操作:'火をつける → 沸いたら差す → 指でくるくる混ぜる → 色を見て火を消す → もう一度混ぜる',楽しさ:'湯が昇って落ちる。見た目がいちばん派手で、この店の主役',弱いところ:'見ている時間が少し長い',難しさ:'ふつう'},
+ menus:[
+  {n:'ブレンド',g:'b',o:'いつものを。いつもの、という瞬間は二度と来んがね。',stir:3,color:.55},
+  {n:'朝のモカ',g:'t',o:'浅めのモカを。果物だったことを、まだ覚えているくらいの。',stir:2,color:.32},
+  {n:'夜更かし深煎り',g:'b',o:'夜を越すやつをくれ。黒いのを。',stir:4,color:.82},
+  {n:'雲のせ',g:'t',o:'雲がのってるやつ。この子に天気を見せたくて。',stir:3,color:.7,fin:{k:'swirl',label:'クリームをのせる'}},
+  {n:'半月オレ',g:'y',o:'半分は夜で、半分は乳の色。きっちり半分になさって。',stir:3,color:.75,fin:{k:'pour',label:'ミルクを注ぐ',col:'#f3ead8',to:.5}}]},
+{id:'paper',tab:'B<br>ペーパー',name:'B案 のの字(ペーパードリップ)',
+ about:{操作:'少し注いで蒸らす → 粉の上に指で円を描いて注ぐ → 落としきる前に外す',楽しさ:'なぞった所がふくらむ。指の動きがそのまま味になる',弱いところ:'絵の変化は小さめ。指で手元が隠れやすい',難しさ:'やさしい'},
+ menus:[
+  {n:'ブレンド',g:'b',o:'普通のを頼む。普通とは何かは、飲んでから考える。',fill:.62},
+  {n:'港のアメリカン',g:'t',o:'長く話したいので、薄くて大きいのを。',fill:.85},
+  {n:'小さな濃いの',g:'y',o:'少しだけ。けれど、逃げ場のない濃さで。',fill:.38},
+  {n:'氷の上',g:'t',o:'冷たいの、いいですか。温室にいたみたいに暑くて。',fill:.5,ice:true,fin:{k:'tap',label:'氷を足す',item:'ice',to:3}},
+  {n:'寝坊の一杯半',g:'b',o:'寝過ごした。いや、寝過ごした私はもうおらんが、眠い。',fill:.93}]},
+{id:'nel',tab:'C<br>ネル',name:'C案 点滴(ネルドリップ)',
+ about:{操作:'布を左右にこすって絞る → 湯が冷めるのを待つ → 一滴ずつ置く → 細い糸で注ぐ',楽しさ:'静かで集中する。雨の日に合う。音がごちそう',弱いところ:'地味。急ぎたい人には長く感じる',難しさ:'むずかしい'},
+ menus:[
+  {n:'深煎りネル',g:'b',o:'布で淹れたのを。時間をかけたふりをしてくれ。',drops:7,cool:.45},
+  {n:'とろりデミタス',g:'y',o:'匙が立ちそうなものを。小さな器で。',drops:11,cool:.35,short:true},
+  {n:'青い火',g:'t',o:'火がつく珈琲があるって本当ですか。この子は下がらせます。',drops:6,cool:.55,fin:{k:'flame',label:'角砂糖に火を'}},
+  {n:'氷落とし',g:'b',o:'熱いのを氷に落とせ。一瞬の出来事がいい。',drops:8,cool:.65,ice:true,fin:{k:'tap',label:'氷を落とす',item:'ice',to:2}},
+  {n:'黒蜜ミルク',g:'y',o:'甘くして。今日は戒律を一つ、休ませたいの。',drops:6,cool:.5,fin:{k:'pour',label:'黒蜜ミルクを注ぐ',col:'#c9975f',to:.35}}]},
+{id:'press',tab:'D<br>プレス',name:'D案 待って、押す(フレンチプレス)',
+ about:{操作:'ミルを回して挽く → 湯を注ぐ → 泡の蓋が割れたら崩す → ゆっくり押し下げる',楽しさ:'挽く・待つ・押すで手触りが3つ変わる。挽く工程が入るのはこの案',弱いところ:'純喫茶らしさは薄い',難しさ:'やさしい'},
+ menus:[
+  {n:'素のまま',g:'t',o:'豆の油も一緒に飲みたいんです。種の中身ごと。',grind:.28},
+  {n:'浅煎りの朝',g:'t',o:'明るい味のを。挽きは心もち細かく。',grind:.45},
+  {n:'肉桂の舟',g:'b',o:'肉桂を浮かべてくれ。沈むまでが私の一生だ。',grind:.3,fin:{k:'tap',label:'肉桂を浮かべる',item:'stick',to:1}},
+  {n:'塩ひとつまみ',g:'y',o:'塩を三粒、いえ三振り。清めではなくてよ。',grind:.25,fin:{k:'tap',label:'塩を振る',item:'salt',to:3}},
+  {n:'泡の帽子',g:'t',o:'泡をたっぷり。ひげができるくらい。',grind:.35,fin:{k:'pump',label:'ミルクを泡立てる'}}]},
+{id:'cold',tab:'E<br>水出し',name:'E案 一滴の拍子(水出し)',
+ about:{操作:'粉を湿らせる → コックを回して、灯りの拍子に滴を合わせる → 夜明けに起こす',楽しさ:'音ゲーに近い。窓の外で夜が明ける',弱いところ:'本物は一晩かかるので、うそがいちばん大きい',難しさ:'ふつう'},
+ menus:[
+  {n:'一晩ねかせ',g:'b',o:'昨日の夜に仕込んだ体で頼む。昨日があったならな。',beat:1.0},
+  {n:'短夜',g:'t',o:'夏の夜くらいの、短いのを。',beat:.6},
+  {n:'長雨',g:'y',o:'雨だれと同じ速さで。それより急いではだめ。',beat:1.35,rain:true},
+  {n:'月見ソーダ',g:'t',o:'泡の中に月が浮いてるやつ、ありますか。',beat:.8,fin:{k:'pour',label:'ソーダを注ぐ',col:'#bfe3e6',to:.55,fizz:true}},
+  {n:'朝焼け割り',g:'y',o:'下が朝焼けで、上が夜。混ぜないで。',beat:.9,fin:{k:'pour',label:'蜜柑水を注ぐ',col:'#e98a3a',to:.5}}]}];
+const REACT={
+ good:{b:'……うむ。この一瞬は、残しておきたい。',y:'これは……黙って飲ませて。',t:'うわ、おいしい。種の人も本望ですよ。'},
+ ok:{b:'悪くない。次の瞬間の私もそう言うだろう。',y:'いただけるわ。いつもの味ね。',t:'あ、いいですね。ほっとします。'},
+ sour:{b:'酸いな。時を急がせたろう。',y:'すこし酸っぱい。急いだのね。',t:'酸味が立ってます。もう少し引き出せたかも。'},
+ bitter:{b:'苦いな。長く引き止めすぎだ。',y:'渋いわ。引き際というものがあるの。',t:'にがっ。出しすぎかもです。'},
+ cloudy:{b:'濁っておる。かき回しすぎだ。',y:'濁っているわ。心が騒いだのね。',t:'粉が踊ったままですね。'},
+ plain:{b:'ふむ。仕上げが上の空だ。',y:'注文と少し違うようね。',t:'あれ、頼んだのとちょっと違うかも。'}};
+
+/* ───── 音 ───── */
+let ac,soundOn=true;
+function tone(f,d=.08,type='sine',v=.08,slide=1){if(!soundOn||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*slide,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+let noise;
+function hiss(d=.1,f=1800,v=.05){if(!soundOn||!ac)return;if(!noise){noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;s.buffer=noise;q.type='bandpass';q.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(q).connect(g).connect(ac.destination);s.start(t,Math.random()*.5,d)}
+const drip=()=>tone(900+Math.random()*200,.07,'sine',.09,1.8);
+const chime=()=>[660,880,1320].forEach((f,i)=>setTimeout(()=>tone(f,.25,'triangle',.07),i*80));
+const every={};function now_(k,s){if(T-(every[k]||0)>s){every[k]=T;return true}return false}
+
+/* ───── 描画の道具 ───── */
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+const E=(cx,cy,rx,ry,c)=>{g.fillStyle=c;for(let y=-Math.round(ry);y<=ry;y++){const w=Math.round(rx*Math.sqrt(Math.max(0,1-(y/(ry+.5))**2)));g.fillRect(Math.round(cx)-w,Math.round(cy)+y,w*2+1,1)}};
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const mix=(a,b,t)=>{const p=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),A=p(a),B=p(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*clamp(t)).toString(16).padStart(2,'0')).join('')};
+const brew=d=>d<.5?mix('#e8c58a','#8a4a22',d*2):mix('#8a4a22','#1e0d08',d*2-1);
+let parts=[];
+function puff(x,y,c,n=1,vy=-14,life=1){for(let i=0;i<n;i++)parts.push({x:x+Math.random()*8-4,y,vx:Math.random()*8-4,vy:vy*(.6+Math.random()*.8),c,l:life*(.5+Math.random())})}
+function burst(x,y){for(let i=0;i<22;i++){const a=i/22*6.283;parts.push({x,y,vx:Math.cos(a)*60,vy:Math.sin(a)*60,c:i%2?'#ffe9a8':'#fff',l:.45})}}
+function glass(x,y,w,h){R(x,y,1,h,'#cfe6e8');R(x+w-1,y,1,h,'#cfe6e8');R(x+1,y+h-1,w-2,1,'#cfe6e8');R(x+2,y+3,1,h-8,'#ffffff55')}
+function cup(x,y,fill,col,top){ // x は中心
+ E(x,y+30,30,5,'#d9cdb2');E(x,y+29,24,3,'#f4ecd8');
+ R(x-19,y,38,26,'#f4ecd8');R(x-16,y+26,32,3,'#f4ecd8');R(x+19,y+5,8,3,'#f4ecd8');R(x+24,y+5,3,14,'#f4ecd8');R(x+19,y+17,8,3,'#f4ecd8');
+ E(x,y,19,4,'#c9bc9f');E(x,y+1,17,3,'#6a5040');
+ const h=clamp(fill)*22;R(x-16,y+25-h,32,h,col);if(top&&fill>0)R(x-16,y+25-h,32,2,top);
+ R(x-19,y+9,38,2,'#6e2f5c')}
+function lamp(x,y,on){R(x-1,y-8,2,8,'#c39447');E(x,y+2,6,5,on?'#fff1b0':'#5a4630');if(on){g.globalAlpha=.25;E(x,y+2,12,10,'#ffd76a');g.globalAlpha=1}}
+function flame(x,y,s){if(s<=0)return;const f=Math.sin(T*22)*1.5;E(x,y-4*s,4*s,6*s+f,'#f28c28');E(x,y-3*s,2*s,3*s,'#ffe9a8')}
+function meter(v,lo,hi,label){R(176,30,10,120,'#1c120f');R(178,32+116*(1-hi),6,116*(hi-lo),'#5f8f4a');R(176,31+116*(1-clamp(v)),10,3,'#fff1b0')}
+function gauge(v,lo,hi){R(36,188,120,8,'#1c120f');R(36+lo*120,190,(hi-lo)*120,4,'#5f8f4a');R(35+clamp(v)*120,187,3,10,'#fff1b0')}
+function dots(n,of){for(let i=0;i<of;i++)E(96-(of-1)*6+i*12,190,3,3,i<n?'#f0c46a':'#1c120f')}
+function backdrop(night=.0,rain=false){
+ R(0,0,192,200,'#4a2d20');for(let x=0;x<192;x+=24)R(x,0,1,150,'#3c241a');
+ const sky=night<.5?mix('#d98a5a','#1b2348',night*2):mix('#1b2348','#f2b58a',night*2-1);
+ R(8,10,50,62,'#c39447');R(10,12,46,58,sky);
+ if(night>.15&&night<.85){E(20+night*30,26,5,5,'#f7edc0');[[16,18],[40,22],[48,40],[26,44]].forEach(([x,y])=>R(x,y,1,1,'#fff'))}
+ R(10,56,46,14,'#2a1c2c');R(16,50,8,8,'#2a1c2c');R(34,46,5,12,'#2a1c2c');R(18,58,2,2,'#ffd76a');R(44,62,2,2,'#ffd76a');
+ if(rain)for(let i=0;i<24;i++)R(11+(i*17)%44,12+((i*29+T*90)%54),1,4,'#a9c4dc');
+ R(32,12,1,58,'#c39447');
+ R(0,150,192,6,'#c39447');R(0,156,192,44,'#33201a');R(0,156,192,2,'#1c120f')}
+
+/* ───── 共通の工程 ───── */
+const bad=(S,k,amt)=>{S.flaw[k]=(S.flaw[k]||0)+amt};
+const near=(v,t,tol)=>clamp(1-Math.max(0,Math.abs(v-t)-tol)/.25);
+function stirrer(cx,cy){let last=null;return{turns:0,speed:0,
+ move(p,down){if(!down){last=null;return}const a=Math.atan2(p.y-cy,p.x-cx);if(last!==null){let d=a-last;while(d>Math.PI)d-=6.283;while(d<-Math.PI)d+=6.283;this.turns+=Math.abs(d)/6.283;this.speed+=Math.abs(d)/6.283;if(now_('stir',.16))hiss(.12,900,.06)}last=a},
+ up(){last=null},decay(dt){this.speed*=Math.exp(-dt*3)}}}
+function finishStep(S){const f=S.m.fin,col=()=>brew(S.m.color??.65);
+ const s={name:f.label,v:0,n:0,t:0,held:false,drops:[]};
+ const base=()=>{backdrop(S.night||0,S.m.rain);cup(96,112,.5+(f.k==='pour'?s.v*.5:0),col(),null);
+  if(f.k==='pour'){const h=(.5+s.v*.5)*22;R(80,137-h,32,Math.min(h,s.v*22+3),mix(col(),f.col,.7));const ty=137-(.5+f.to*.5)*22;for(let x=68;x<126;x+=4)R(x,ty,2,1,'#5f8f4a')}};
+ if(f.k==='pour'){s.btn='おして注ぐ';s.hint='緑の線で指をはなす'+(f.fizz?'。注ぎつづけると泡があふれるので、小刻みに':'');s.foam=0;
+  s.update=dt=>{if(s.held){s.v+=dt*.3;s.foam+=dt*(f.fizz?1.1:0);if(now_('pr',.07))hiss(.1,f.fizz?4500:1400);if(s.foam>1){bad(S,'plain',.15);s.foam=.4;s.v+=.08;puff(96,112,'#fff',14,-30,.6)}}else{s.foam=Math.max(0,s.foam-dt*1.4);if(s.v>.08){s.t+=dt;if(s.t>.9)S.next(near(s.v,f.to,.05))}}if(s.v>1.1)S.next(0)};
+  s.press=()=>s.t=0;
+  s.draw=()=>{base();if(s.held)R(95,60,3,56,f.col);if(s.foam>0)E(96,112,18,2+s.foam*8,'#ffffffbb')}}
+ if(f.k==='swirl'){s.hint='カップの上で指をくるくる。3周でふんわり';const st=stirrer(96,112);
+  s.move=(p,d)=>st.move(p,d);s.update=dt=>{s.v=clamp(st.turns/3);if(s.v>=1)S.next(1)};
+  s.draw=()=>{base();for(let i=0;i<s.v*40;i++){const a=i*.5,r=16-i*.35;E(96+Math.cos(a)*r,111-i*.28+Math.sin(a)*r*.25,4,3,i%3?'#fbf5e6':'#e6dcc6')}}}
+ if(f.k==='tap'){s.btn=f.label;s.hint=`ちょうど ${f.to} 回。そのあと少し待つ`;
+  s.press=()=>{s.n++;s.t=0;s.drops.push(0);f.item==='ice'?tone(2200,.12,'triangle',.08,.6):hiss(.07,5000,.08)};
+  s.update=dt=>{s.drops=s.drops.map(d=>Math.min(1,d+dt*3));if(s.n){s.t+=dt;if(s.t>1.1)S.next(s.n===f.to?1:(bad(S,'plain',.3),.4))}};
+  s.draw=()=>{base();s.drops.forEach((d,i)=>{const x=86+(i*11)%24,y=50+d*(f.item==='salt'?64:66);if(f.item==='ice'){R(x,y-4,9,9,'#d9f0f4');R(x+2,y-2,3,3,'#fff')}else if(f.item==='stick'){R(x-6,y,34,4,'#a0602c');R(x-6,y+1,34,1,'#6d3c1a')}else for(let k=0;k<6;k++)R(x+(k*7)%17,y-(k*5)%12,1,1,'#fff')});dots(s.n,f.to)}}
+ if(f.k==='flame'){s.btn='火をつける';s.hint='火をつけ、炎が青くなったら吹き消す';
+  s.press=()=>{if(!s.lit){s.lit=true;s.t=0;s.btn='吹き消す';hiss(.4,700,.08);S.ui()}else{const ok=s.t>2&&s.t<3.4;if(!ok)bad(S,s.t<=2?'plain':'bitter',.3);S.next(ok?1:.4)}};
+  s.update=dt=>{if(s.lit){s.t+=dt;if(s.t>4.5){bad(S,'bitter',.4);S.next(.2)}}};
+  s.draw=()=>{base();R(66,104,62,3,'#c9ccd0');R(90,94,12,10,s.t>3.4?'#7a4a24':'#fbf7ee');if(s.lit){const blue=s.t>2;g.globalAlpha=.9;E(96,88,7,9+Math.sin(T*20)*2,blue?'#4f7dff':'#f28c28');E(96,90,3,5,blue?'#bcd0ff':'#ffe9a8');g.globalAlpha=1}}}
+ if(f.k==='pump'){s.hint='指を上下にしゅこしゅこ。泡が緑の線まで';let last=null;
+  s.move=(p,d)=>{if(!d){last=null;return}s.y=p.y;if(last!==null){s.v+=Math.abs(p.y-last)/900;if(now_('pm',.12))hiss(.1,2500)}last=p.y};s.up=()=>{last=null;if(s.v>.65)S.next(near(s.v,.75,.1))};
+  s.update=()=>{if(s.v>1){bad(S,'plain',.3);S.next(.4)}};
+  s.draw=()=>{backdrop(0);glass(70,60,52,90);R(72,130,48,18,'#f3ead8');R(72,130-s.v*60,48,s.v*60,'#fffaf0');for(let x=66;x<130;x+=4)R(x,130-.75*60,2,1,'#5f8f4a');const y=clamp((s.y||70)-20,30,110);R(95,y,2,60,'#c9ccd0');R(76,y+58,40,3,'#c9ccd0');R(86,y-4,20,6,'#3a2418')}}
+ return s}
+
+/* ───── 各案の工程 ───── */
+const BUILD={
+siphon(S){const m=S.m;let level=0,dark=0,fire=false,heat=0;
+ const rig=(up,col,flameOn,swirl=0)=>{backdrop(0);
+  R(146,40,6,110,'#c39447');R(112,80,36,4,'#c39447');E(149,152,18,4,'#8a6a3f');
+  E(96,114,27,24,'#cfe6e855');E(96,114,25,22,'#4a2d20');
+  const w=(1-up);if(w>.02){g.save();g.beginPath();g.rect(60,136-w*30,72,40);g.clip();E(96,114,25,22,dark>0&&level===2?col:'#8fb8c4');g.restore()}
+  R(91,80,10,16,'#cfe6e8');R(93,80,6,16,up>0&&up<1?col:'#4a2d20');
+  g.save();if(level===0)g.translate(0,-18);
+  glass(72,30,48,52);R(74,80,44,2,'#c9ccd0');
+  if(up>0){R(74,80-up*30,44,up*30,col);for(let i=0;i<5;i++){const a=swirl*6.283+i*1.26;R(95+Math.cos(a)*(8+i*3),80-up*30+2+i%3,3,2,'#e0b070')}}
+  g.restore();
+  R(84,146,24,6,'#c9ccd0');R(94,139,4,8,'#eee');flame(96,141,flameOn?1:0);
+  if(heat>.4)for(let i=0;i<heat*6;i++)R(76+(i*13)%40,130-((T*(20+i*3)+i*9)%28)*(1-up),2,2,'#eaf6f8')};
+ return[
+ {name:'沸かす',btn:'火をつける',hint:'アルコールランプに火を',
+  press(){if(!fire){fire=true;this.btn='ロートを差す';this.hint='泡が大きく、勢いよくなったら差しこむ';hiss(.3,600,.08);S.ui()}else{const q=heat<.75?clamp(heat):1;if(heat<.75)bad(S,'sour',.4);if(heat>1.6)bad(S,'bitter',.2);S.next(q)}},
+  update(dt){if(fire){heat+=dt*.22;if(now_('bub',.35-Math.min(heat,1)*.25))tone(200+Math.random()*300,.05,'sine',.05*heat,2)}},
+  draw(){rig(0,'#8fb8c4',fire);gauge(heat/1.8,.75/1.8,1.6/1.8)}},
+ {name:'混ぜる',hint:`湯が昇ったら、ロートの上で指をくるくる(${m.stir}周)`,st:stirrer(96,62),up_:0,
+  move(p,d){if(this.up_>=1)this.st.move(p,d)},up(){this.st.up()},
+  update(dt){level=1;this.up_=Math.min(1,this.up_+dt*.8);this.st.decay(dt);if(this.st.speed>.85){bad(S,'cloudy',dt*.5);puff(96,40,'#a06a38',1,-20,.3)}if(this.st.turns>=m.stir)S.next(1)},
+  draw(){rig(this.up_,brew(.2),true,this.st.turns);dots(Math.floor(this.st.turns),m.stir)}},
+ {name:'火を消す',btn:'火を消す',hint:'湯の色が左の見本と同じになったら消す',
+  press(){const q=near(dark,m.color,.07);if(q<.9)bad(S,dark<m.color?'sour':'bitter',1-q);fire=false;S.next(q)},
+  update(dt){dark=Math.min(1,dark+dt*.13);if(now_('bub',.2))tone(250+Math.random()*200,.05,'sine',.03,2)},
+  draw(){rig(1,brew(dark),true);R(16,88,30,34,'#efe4c8');R(19,91,24,28,brew(m.color))}},
+ {name:'下ろす',hint:'もう一度だけ、そっと1周',st:stirrer(96,62),d:0,done:false,
+  move(p,d){if(!this.done){this.st.move(p,d);if(this.st.turns>=1){this.done=true;heat=0;level=2}}},up(){this.st.up()},
+  update(dt){this.st.decay(dt);if(!this.done&&this.st.speed>.6)bad(S,'cloudy',dt*.8);if(this.done){if(now_('fall',.12))hiss(.15,800-this.d*300,.08);this.d+=dt*.6;if(this.d>=1.4)S.next(S.flaw.cloudy>.3?.4:1)}},
+  draw(){const up=clamp(1-this.d);rig(up,brew(dark),false,this.st.turns);if(this.done&&this.d>1)E(96,80,18,(S.flaw.cloudy>.3?2:9),'#5a331c')}}]},
+paper(S){const m=S.m;let fill=0;const cells=new Set();
+ const top=(bloom,pen)=>{backdrop(0);E(96,86,56,50,'#f4ecd8');E(96,86,50,45,'#d9c7a0');E(96,86,42,37,'#6b4026');
+  cells.forEach(k=>{const[x,y]=k.split(',').map(Number);E(x*10,y*10,6+bloom,5+bloom,'#8a572f')});
+  if(bloom)E(96,86,8+bloom*6,7+bloom*5,'#9c6a3c');
+  if(pen){R(pen.x,pen.y-46,3,46,'#cfe6e8');E(pen.x+1,pen.y,3,2,'#eaf6f8');E(pen.x+3,pen.y-52,9,7,'#c9ccd0')}
+  cup(160,150,fill,brew(.62),'#a9713f')};
+ return[
+ {name:'蒸らす',btn:'おして少し注ぐ',hint:'緑まで注いで指をはなし、ふくらみが止まるのを待つ',v:0,w:0,
+  update(dt){if(this.held){this.v+=dt*.55;this.w=0;if(now_('pr',.08))hiss(.1)}else if(this.v>.1){this.w+=dt;if(this.w>2.2){const q=near(this.v,.4,.1);if(q<.9)bad(S,this.v<.4?'sour':'bitter',(1-q)*.5);S.next(q)}}},
+  draw(){top(Math.min(this.v,this.w/2+.05)*2.5,this.held?{x:96,y:86}:null);gauge(this.v,.3,.5)}},
+ {name:'のの字',hint:'粉の上で指を回しながら注ぐ。ふちの紙には当てない',pen:null,edge:0,
+  move(p,d){this.pen=d?p:null},up(){this.pen=null},
+  update(dt){const p=this.pen;if(!p)return;const r=Math.hypot((p.x-96)/42,(p.y-86)/37);if(r<1.35){fill+=dt*.085;if(now_('pr',.08))hiss(.1);if(r<.85)cells.add(Math.round(p.x/10)+','+Math.round(p.y/10));else{this.edge+=dt;puff(p.x,p.y,'#eaf6f8',1,-10,.3)}}
+   if(fill>=m.fill*.85){const cover=clamp(cells.size/34);if(cover<.8)bad(S,'sour',.8-cover);if(this.edge>1)bad(S,'sour',.4);S.next(clamp(cover*1.2-this.edge*.15))}},
+  draw(){top(0,this.pen);meter(fill/1.05,(m.fill-.06)/1.05,(m.fill+.04)/1.05)}},
+ {name:'外す',btn:'ドリッパーを外す',hint:'右の目盛りが緑になったら外す。落としきると渋くなる',
+  press(){const q=near(fill,m.fill,.04);if(fill>m.fill+.05)bad(S,'bitter',.6);if(fill<m.fill-.07)bad(S,'sour',.4);S.next(q)},
+  update(dt){fill=Math.min(1.05,fill+dt*.055);if(now_('dp',.35))drip();if(fill>=1.05){bad(S,'bitter',.8);S.next(.2)}},
+  draw(){top(0,null);const c=fill>m.fill+.05?'#7d7a52':brew(.5);R(158,126+((T*60)%24),3,4,c);meter(fill/1.05,(m.fill-.04)/1.05,(m.fill+.04)/1.05)}}]},
+nel(S){const m=S.m;let fill=0,wet=1,temp=1;
+ const rig=(extra)=>{backdrop(.4,true);R(44,30,4,122,'#c39447');R(44,58,34,4,'#c39447');
+  for(let i=0;i<40;i++){const w=34-i*i/60;R(96-w,62+i,w*2,1,i<5?'#b89a72':'#9c7a52')}E(96,62,34,5,'#c9ad84');E(96,62,28,3,'#3f2313');
+  if(!m.ice)cup(96,118,fill,brew(.88),'#6a3a1c');else{glass(76,112,40,40);for(let i=0;i<3;i++)R(80+i*11,138-(i%2)*8,11,11,'#d9f0f4');R(78,150-fill*34,36,fill*34,brew(.85)+'cc')}extra&&extra()};
+ return[
+ {name:'絞る',hint:'布の上で指を左右にこすって水を切る。切りすぎない',last:null,
+  move(p,d){if(!d){this.last=null;return}if(this.last!==null){wet-=Math.abs(p.x-this.last)/1100;if(now_('wr',.2))hiss(.15,500,.08)}this.last=p.x;if(wet<.02)wet=.02},
+  up(){this.last=null;if(wet<.45){const q=near(wet,.25,.1);if(wet<.12)bad(S,'bitter',.3);S.next(q)}},
+  update(){if(wet>.3&&now_('wd',.5-wet*.35)){drip();puff(96,104,'#bfe3e6',1,30,.5)}},
+  draw(){rig();gauge(wet,.15,.35)}},
+ {name:'冷ます',btn:'この温度で',hint:'湯気の勢いが落ちて、針が緑に来たら',
+  press(){const q=near(temp,m.cool,.08);if(q<.9)bad(S,temp>m.cool?'bitter':'sour',(1-q)*.6);S.next(q)},
+  update(dt){temp=Math.max(0,temp-dt*.11);if(now_('st',.05+(1-temp)*.5))puff(154,108,'#eee',1,-22,1)},
+  draw(){rig(()=>{E(154,130,18,16,'#c9ccd0');R(132,116,10,4,'#c9ccd0');R(148,108,12,6,'#3a2418')});gauge(temp,m.cool-.08,m.cool+.08)}},
+ {name:'点滴',btn:'一滴',hint:'輪が消えてから次の一滴。あせるとあふれる',n:0,ring:0,
+  press(){if(this.ring>.35){bad(S,'sour',.12);puff(96,60,'#a06a38',8,-30,.4);hiss(.15,600,.1)}else drip();this.n++;this.ring=1;fill+=.012;if(this.n>=m.drops)S.next(clamp(1-(S.flaw.sour||0)))},
+  update(dt){this.ring=Math.max(0,this.ring-dt*1.25)},
+  draw(){rig();if(this.ring){E(96,62,3+(1-this.ring)*22,1+(1-this.ring)*3,'#c99a66');E(96,62,1+(1-this.ring)*18,(1-this.ring)*2,'#3f2313')}dots(this.n,m.drops)}},
+ {name:'糸で注ぐ',btn:'おして注ぐ',hint:'押すと糸が太くなり、はなすと細くなる。緑に保つ',w:0,good:0,all:0,
+  update(dt){const top_=m.short?.3:.65;this.w=clamp(this.w+(this.held?1.1:-.9)*dt);if(this.w>.08){this.all+=dt;fill=Math.min(top_,fill+dt*(.03+this.w*.08));if(this.w>.3&&this.w<.68)this.good+=dt;if(this.w>.8)bad(S,'sour',dt*.4);if(now_('pr',.08))hiss(.1,2200,.02+this.w*.06)}
+   if(fill>=top_)S.next(clamp(this.good/this.all*1.3))},
+  draw(){rig(()=>{if(this.w>.08)R(96-this.w*3,14,1+this.w*6,48,'#cfe6e8')});gauge(this.w,.3,.68)}}]},
+press(S){const m=S.m;let grind=1,water=0,plunge=0,broke=false;
+ const pot=(crust,push)=>{backdrop(0);R(66,50,60,100,'#4a2d20');const h=water*86;
+  R(68,148-h,56,h,mix('#b98a55','#3a1d0c',.35+plunge*.5));if(crust>0)R(68,148-h,56,crust,'#8a5a30');
+  glass(66,50,60,100);R(124,66,12,4,'#c9ccd0');R(132,66,4,54,'#c9ccd0');R(124,116,12,4,'#c9ccd0');
+  if(push!==null){R(62,44,68,7,'#c9ccd0');const y=62+push*82;R(95,y-34-(1-push)*8,2,40,'#c9ccd0');R(68,y,56,3,'#e0e3e6');E(96,y-34-(1-push)*8,7,4,'#3a2418')}};
+ return[
+ {name:'挽く',btn:'この粗さで',hint:'ハンドルを指で回し、緑の粗さで止める',st:stirrer(96,70),
+  move(p,d){const b=this.st.turns;this.st.move(p,d);grind=Math.max(0,grind-(this.st.turns-b)*.13);if(this.st.turns>b&&now_('gr',.07))hiss(.08,300+grind*500,.12)},up(){this.st.up()},
+  press(){const q=near(grind,m.grind,.08);if(q<.9)bad(S,grind>m.grind?'sour':'bitter',1-q);S.next(q)},
+  draw(){backdrop(0);R(66,96,60,54,'#6b3f28');R(70,100,52,2,'#c39447');E(96,96,26,8,'#c9ccd0');const a=this.st.turns*6.283,x=96+Math.cos(a)*34,y=70+Math.sin(a)*16;
+   for(let i=0;i<=12;i++)R(96+(x-96)*i/12-1,80+(y-80)*i/12,3,3,'#c9ccd0');R(94,78,5,18,'#c9ccd0');E(x,y-3,5,6,'#3a2418');
+   R(84,126,24,16,'#1c120f');const s=1+Math.round(grind*4);for(let i=0;i<20;i++)R(86+(i*7)%19,129+(i*5)%11,s,s,'#a06a38');gauge(grind,m.grind-.08,m.grind+.08)}},
+ {name:'注ぐ',btn:'おして注ぐ',hint:'緑の線まで注いで、指をはなす',w:0,
+  update(dt){if(this.held){water+=dt*.28;this.w=0;if(now_('pr',.08))hiss(.1)}else if(water>.15){this.w+=dt;if(this.w>.9)S.next(near(water,.8,.06))}if(water>1)S.next(0)},
+  draw(){pot(water*14,null);if(this.held)R(95,10,3,140-water*86,'#cfe6e8');for(let x=56;x<136;x+=4)R(x,148-.8*86,2,1,'#5f8f4a')}},
+ {name:'蓋を崩す',btn:'崩す',hint:'泡の蓋がふくらんで、割れ目が入ったら',t:0,
+  press(){if(broke)return;broke=true;const q=near(this.t/6,.7,.1);if(q<.9)bad(S,this.t/6<.7?'sour':'bitter',(1-q)*.6);this.q=q;this.after=.8;hiss(.4,900,.1);puff(96,148-water*86,'#8a5a30',20,-25,.6)},
+  update(dt){if(broke){this.after-=dt;if(this.after<=0)S.next(this.q)}else{this.t+=dt;if(this.t>6.5){bad(S,'bitter',.6);S.next(.2)}}},
+  draw(){const y=148-water*86;pot(broke?3:14+Math.min(this.t,4),null);if(!broke&&this.t>3.6)for(let i=0;i<Math.min(6,(this.t-3.6)*6);i++)R(76+i*8,y+2+(i%2)*4,6,2,'#2a1408');
+   const s=1-this.t/6;R(20,90,16,2,'#c39447');R(20,124,16,2,'#c39447');for(let i=0;i<15;i++){const a=Math.max(0,s-i/20)*14;R(28-a/2,107-i,a,1,'#e8c58a');const b=Math.min(1,1-s-i/20)*14;R(28-b/2,123-i,Math.max(0,b),1,'#e8c58a')}}},
+ {name:'押す',hint:'つまみを指で下へ。ゆっくり、止めずに',last:null,v:0,burst:0,
+  move(p,d){if(!d){this.last=null;return}if(this.last!==null&&p.y>this.last){const dy=(p.y-this.last)/95;plunge=Math.min(1,plunge+dy);this.v+=dy;if(now_('pl',.15))hiss(.18,500,.05)}this.last=p.y},up(){this.last=null},
+  update(dt){if(this.v>.04){bad(S,'cloudy',this.v*.9);this.burst+=this.v;puff(96,60,'#8a5a30',6,-30,.5)}this.v=0;if(plunge>=1)S.next(clamp(1-this.burst))},
+  draw(){pot(3,plunge)}}]},
+cold(S){const m=S.m;let night=0,fill=0;S.night=0;
+ const tower=(extra)=>{backdrop(night,m.rain);R(70,20,4,132,'#7a4a24');R(122,20,4,132,'#7a4a24');
+  E(98,34,20,16,'#4a2d20');R(80,30,36,18,'#8fb8c4aa');glass(78,18,40,32);R(94,50,8,6,'#c9ccd0');
+  glass(82,66,32,34);R(84,78,28,20,'#5a331c');R(92,100,12,6,'#c39447');
+  E(98,132,22,18,'#4a2d20');R(78,148-fill*30,40,fill*30,brew(.72));glass(76,112,44,38);extra&&extra()};
+ return[
+ {name:'湿らせる',hint:'粉の上を指でなでて、全部しめらせる',set:new Set(),
+  move(p,d){if(d&&p.x>80&&p.x<116&&p.y>60&&p.y<105){const k=Math.floor((p.x-80)/6);if(!this.set.has(k)){this.set.add(k);drip()}if(this.set.size>=6)S.next(1)}},
+  draw(){tower(()=>this.set.forEach(k=>R(84+k*5,78,5,8,'#3a1d0c')))}},
+ {name:'拍子を合わせる',hint:'左右になぞってコックを回し、滴を灯りの点滅に合わせる',v:m.beat*1.7,t:0,acc:0,good:0,last:null,drift:0,y:200,
+  move(p,d){if(!d){this.last=null;return}if(this.last!==null)this.v=clamp(this.v-(p.x-this.last)/90,.25,2.4);this.last=p.x},up(){this.last=null},
+  update(dt){this.t+=dt;this.v=Math.min(2.4,this.v+dt*(m.rain?.06:.03));this.acc+=dt;if(this.acc>=this.v){this.acc=0;this.y=0;drip();fill=Math.min(1,fill+.03)}this.y+=dt*70;
+   const err=Math.abs(this.v-m.beat)/m.beat;if(err<.15)this.good+=dt;night=S.night=Math.min(1,this.t/14*.85);
+   if(now_('beat',m.beat))tone(330,.05,'square',.03);
+   if(this.t>=14){const q=clamp(this.good/10);if(q<.8)bad(S,this.v>m.beat?'sour':'bitter',.8-q);S.next(q)}},
+  draw(){const on=(T-(every.beat||0))<.14;tower(()=>{if(this.y<10)R(96,56+this.y,3,4,'#bfe3e6');lamp(146,70,on);const ok=Math.abs(this.v-m.beat)/m.beat<.15;E(146,106,8,8,ok?'#5f8f4a':'#6a4a33');
+    const a=this.v*2.4;for(let i=0;i<8;i++)R(146+Math.cos(a)*i,106+Math.sin(a)*i,2,2,'#efe4c8')});gauge(this.t/14,.98,1)}},
+ {name:'起こす',btn:'起こす',hint:'窓の空が朝焼けになったら声をかける',
+  press(){const q=near(night,1,.04);if(q<.9)bad(S,'sour',(1-q)*.8);S.next(q)},
+  update(dt){night=S.night=night+dt*.06;if(night>1.2){bad(S,'bitter',.6);S.next(.3)}},
+  draw(){tower()}}]}};
+
+/* ───── 進行 ───── */
+const $=id=>document.getElementById(id);
+let gi=0,mi=0,S,T=0,stop=0,shake=0,down=false;
+const saved=window.claude?.hot?.data;if(saved&&GAMES[saved.gi]){gi=saved.gi;mi=saved.mi||0}
+window.claude?.hot?.snapshot(()=>({gi,mi}));
+const best={};
+function buttons(box,list,sel,on){box.innerHTML='';list.forEach((h,i)=>{const b=document.createElement('button');b.innerHTML=h;b.setAttribute('aria-pressed',i===sel);b.onclick=()=>on(i);box.append(b)})}
+function start(){const G=GAMES[gi],m=G.menus[mi];parts=[];stop=shake=0;
+ S={m,i:0,q:[],flaw:{},done:false,next,ui};S.steps=BUILD[G.id](S);if(m.fin)S.steps.push(finishStep(S));
+ buttons($('games'),GAMES.map(x=>x.tab),gi,i=>{gi=i;mi=0;start()});
+ buttons($('menus'),G.menus.map((x,i)=>x.n+(best[G.id+i]?'<br>'+'●'.repeat(best[G.id+i]):'')),mi,i=>{mi=i;start()});
+ const[who,c]=GUESTS[m.g];$('order').innerHTML=`<b style="color:${c}">${who}</b>「${m.o}」`;
+ $('about').innerHTML=`<h2>${G.name}</h2><dl>`+Object.entries(G.about).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')+'</dl>';
+ $('result').hidden=true;ui()}
+function ui(){const s=S.steps[S.i];$('steps').innerHTML=S.steps.map((x,i)=>`<li class="${S.done||i<S.i?'done':i===S.i?'on':''}">${x.name}</li>`).join('');
+ const b=$('act');b.classList.remove('held');
+ if(S.done){$('hint').textContent='';b.textContent='もう一杯';b.disabled=false;return}
+ $('hint').textContent=s.hint;b.textContent=s.btn||'指で画面を操作';b.disabled=!s.btn}
+function next(q){const s=S.steps[S.i];if(s.over||S.done)return;s.over=true;s.held=false;S.q.push(clamp(q));
+ // 成功の瞬間は一拍だけ止めて、火花と音
+ if(q>.85){stop=.14;burst(96,90);chime();navigator.vibrate?.(20)}else{shake=.18;tone(180,.15,'triangle',.08,.6)}
+ S.wait=.45}
+function advance(){S.i++;if(S.i<S.steps.length){ui();return}S.i--;S.done=true;
+ const avg=S.q.reduce((a,b)=>a+b,0)/S.q.length,worst=Object.entries(S.flaw).sort((a,b)=>b[1]-a[1])[0];
+ const total=Object.values(S.flaw).reduce((a,b)=>a+b,0);
+ const rank=avg>.85&&total<.35?3:avg>.6&&total<1?2:1,key=rank===3?'good':rank===2?'ok':worst?worst[0]:'plain';
+ const id=GAMES[gi].id+mi;best[id]=Math.max(best[id]||0,rank);
+ const[who]=GUESTS[S.m.g];$('result').innerHTML=`<strong>${['','また今度','いつもの味','会心の一杯'][rank]}</strong><br>${who}「${REACT[key][S.m.g]}」${rank===3?'<br><small>もう一言、聞けそうだ。</small>':''}`;
+ $('result').hidden=false;const keep=$('menus').children[mi];keep.innerHTML=S.m.n+'<br>'+'●'.repeat(best[id]);ui()}
+function held(v){const s=S.steps[S.i];if(S.done||s.over)return;if(v){if(!s.btn)return;s.held=true;s.press?.()}else s.held=false;$('act').classList.toggle('held',!!s.held)}
+function wake(){if(!ac)try{ac=new AudioContext()}catch{}ac?.resume?.()}
+const act=$('act');
+act.addEventListener('pointerdown',e=>{e.preventDefault();wake();if(S.done){start();return}act.setPointerCapture(e.pointerId);held(true)});
+for(const t of['pointerup','pointercancel','lostpointercapture'])act.addEventListener(t,()=>held(false));
+act.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();wake();S.done?start():held(true)}});
+act.addEventListener('keyup',()=>held(false));
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*192,y:(e.clientY-r.top)/r.height*200}};
+const call=(n,...a)=>{const s=S.steps[S.i];if(!S.done&&!s.over)s[n]?.(...a)};
+cv.addEventListener('pointerdown',e=>{wake();down=true;cv.setPointerCapture(e.pointerId);call('move',pos(e),true)});
+cv.addEventListener('pointermove',e=>{if(down)call('move',pos(e),true)});
+for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>{if(down){down=false;call('up')}});
+$('retry').onclick=start;$('next').onclick=()=>{mi=(mi+1)%5;start()};
+$('sound').onclick=e=>{soundOn=!soundOn;e.target.textContent=soundOn?'音 あり':'音 なし';e.target.setAttribute('aria-pressed',soundOn)};
+let prev=performance.now();
+function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;const s=S.steps[S.i];
+ if(stop>0)stop-=dt;else{T+=dt;if(!S.done){if(s.over){S.wait-=dt;if(S.wait<=0)advance()}else s.update?.(dt)}}
+ g.save();if(shake>0){shake-=dt;g.translate(Math.round(Math.random()*4-2),0)}
+ const cur=S.steps[S.i];
+ if(S.done){backdrop(S.night||0,S.m.rain);cup(96,104,.8,brew(S.m.color??.65),S.m.fin?.k==='swirl'||S.m.fin?.k==='pump'?'#fbf5e6':S.m.fin?.col??'#a9713f');if(now_('sv',.15))puff(96,98,'#ffffff88',1,-16,1.4)}else cur.draw();
+ parts=parts.filter(p=>(p.l-=dt)>0);parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;R(p.x,p.y,2,2,p.c)});g.restore();
+ requestAnimationFrame(frame)}
+start();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
