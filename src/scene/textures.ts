@@ -105,3 +105,40 @@ export function globeMap(): THREE.Texture {
     }
   }));
 }
+
+export function menuBoard(title: string, items: string[]): THREE.Texture {
+  const canvas = make(128, 192, (g) => {
+    g.fillStyle = '#1f2a24'; g.fillRect(0, 0, 128, 192);
+    g.fillStyle = '#e9ddbd'; g.textAlign = 'center';
+    g.font = 'bold 22px serif'; g.fillText(title, 64, 34);
+    g.fillRect(24, 46, 80, 2);
+    g.font = '18px serif';
+    items.forEach((item, i) => g.fillText(item, 64, 76 + i * 30));
+  });
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function transom(panes: number): THREE.Texture {
+  return toTexture(make(panes * 16, 16, (g) => {
+    const colors = ['#5f8f7a', '#c99040', '#8fae9a', '#b4573c', '#d8b56a', '#4e7488'];
+    for (let i = 0; i < panes; i++) {
+      g.fillStyle = '#2a1a12'; g.fillRect(i * 16, 0, 16, 16);
+      g.fillStyle = colors[i % colors.length]; g.fillRect(i * 16 + 1, 1, 14, 14);
+      g.fillStyle = colors[(i + 3) % colors.length];
+      for (let k = 0; k < 5; k++) g.fillRect(i * 16 + 8 - k, 3 + k, k * 2, 1), g.fillRect(i * 16 + 8 - k, 12 - k, k * 2, 1);
+    }
+  }));
+}
+
+export function signBoard(text: string): THREE.Texture {
+  const t = new THREE.CanvasTexture(make(128, 64, (g) => {
+    g.fillStyle = '#e9ddbd'; g.fillRect(0, 0, 128, 64);
+    g.strokeStyle = '#6e2f2a'; g.lineWidth = 5; g.strokeRect(5, 5, 118, 54);
+    g.fillStyle = '#3a2016'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 30px serif'; g.fillText(text, 64, 34);
+  }));
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

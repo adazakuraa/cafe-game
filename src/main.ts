@@ -4,7 +4,7 @@ import { createCafe, times, type TimeId } from './scene/cafe';
 import { rooms, type RoomId } from './scene/rooms';
 import { guests } from './data/guests';
 
-const state: { time: TimeId; guest: GuestId; node: string; room: RoomId; cat: boolean } = { time: 'evening', guest: 'yuno', node: 'start', room: 'window', cat: false };
+const state: { time: TimeId; guest: GuestId; node: string; room: RoomId } = { time: 'evening', guest: 'yuno', node: 'start', room: 'door' };
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -45,7 +45,6 @@ function render(): void {
   const node = guest.nodes[state.node];
   cafe?.setTime(state.time);
   cafe?.setRoom(state.room);
-  cafe?.setCat(state.cat);
   cafe?.setGuest(state.guest, node.expr);
   canvas.setAttribute('aria-label', `カフェの店内、${times[state.time].label}。カウンターの向こうに${guest.name}がいる`);
 
@@ -57,8 +56,7 @@ function render(): void {
   $('.times').replaceChildren(...(Object.keys(times) as TimeId[]).map((id) =>
     button(times[id].label, id === state.time, () => { state.time = id; render(); })));
   $('.plans').replaceChildren(
-    ...(Object.keys(rooms) as RoomId[]).map((id) => button(rooms[id].label, id === state.room, () => { state.room = id; render(); })),
-    button('猫', state.cat, () => { state.cat = !state.cat; render(); }));
+    ...(Object.keys(rooms) as RoomId[]).map((id) => button(rooms[id].label, id === state.room, () => { state.room = id; render(); })));
   $('.tabs').replaceChildren(...(Object.keys(guests) as GuestId[]).map((id) =>
     button(guests[id].name, id === state.guest, () => { state.guest = id; state.node = 'start'; render(); })));
   $('.choices').replaceChildren(...node.choices.map(([label, next]) =>

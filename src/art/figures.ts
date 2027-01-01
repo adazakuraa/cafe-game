@@ -138,12 +138,3 @@ export function drawGuest(id: GuestId, expr: Expr): HTMLCanvasElement {
   painters[id](p, expr);
   return p.toCanvas();
 }
-
-export function drawCat(): HTMLCanvasElement {
-  const p = new Pixels(48, 32);
-  const FUR: Ramp = ['#150e12', '#2b2026', '#58444a'];
-  p.shape(union(ellipse(28, 24, 14, 8), poly(38, 22, 46, 24, 46, 30, 32, 31)), FUR);
-  p.shape(union(ellipse(13, 18, 9, 8), poly(5, 16, 6, 5, 12, 11), poly(14, 11, 21, 5, 22, 17)), FUR);
-  p.line(8, 18, 11, 18, '#e5b259'); p.line(16, 18, 19, 18, '#e5b259'); p.dot(13, 21, '#b0706a');
-  return p.toCanvas();
-}

@@ -1,6 +1,6 @@
 // 立体の店内。カウンターの前面が z=0、奥の壁が z=-2.4。単位はおよそメートル。
 import * as THREE from 'three';
-import { drawCat, drawGuest, type Expr, type GuestId } from '../art/figures';
+import { drawGuest, type Expr, type GuestId } from '../art/figures';
 import { createPost } from './post';
 import { createKit } from './kit';
 import { buildRoom, rooms, type RoomId } from './rooms';
@@ -48,11 +48,12 @@ export function createCafe(canvas: HTMLCanvasElement) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 top, low; varying vec2 vUv; void main(){ gl_FragColor=vec4(mix(low, top, smoothstep(0.35,0.75,vUv.y)),1.0); }',
   });
-  add(new THREE.Mesh(new THREE.PlaneGeometry(14, 8), skyMaterial), 0, 2, -8);
+  add(new THREE.Mesh(new THREE.PlaneGeometry(20, 9), skyMaterial), 0, 2, -8);
   const townMaterials = [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()];
   const lights = new THREE.MeshBasicMaterial({ color: 0xffd488, transparent: true });
   const roof = new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 0.35)]);
   const houses: [number, number, number, number][] = [
+    [-4.4, 2.0, -6.5, 1], [-3.3, 1.6, -6.3, 1], [2.9, 2.1, -6.6, 1], [4.1, 1.5, -6.4, 1], [-3.4, 1.4, -4.5, 0], [-2.4, 1.1, -4.3, 0], [2.4, 1.2, -4.4, 0], [3.4, 1.55, -4.6, 0],
     [-2.1, 1.5, -6.4, 1], [-1.2, 2.1, -6.6, 1], [-0.2, 1.7, -6.2, 1], [0.8, 2.3, -6.8, 1], [1.8, 1.6, -6.3, 1],
     [-1.4, 1.2, -4.4, 0], [-0.5, 1.45, -4.6, 0], [0.5, 1.1, -4.2, 0], [1.35, 1.5, -4.5, 0],
   ];
@@ -70,8 +71,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
   });
   const rainGeometry = new THREE.BufferGeometry();
   const drops: number[] = [];
-  for (let i = 0; i < 260; i++) {
-    const x = ((i * 97) % 300) / 100 - 1.5, y = ((i * 53) % 260) / 100, z = -2.6 - ((i * 31) % 100) / 100;
+  for (let i = 0; i < 620; i++) {
+    const x = ((i * 97) % 700) / 100 - 3.5, y = ((i * 53) % 260) / 100, z = -2.6 - ((i * 31) % 100) / 100;
     drops.push(x, y + 0.8, z, x - 0.025, y + 0.68, z);
   }
   rainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(drops, 3));
@@ -148,10 +149,6 @@ export function createCafe(canvas: HTMLCanvasElement) {
   const guestY = 1.03 + (64 - 104) * -PX;
   add(guest, 0.06, guestY, -0.76);
   guest.receiveShadow = false;
-  const catCanvas = drawCat();
-  const cat = plane(catCanvas, toTexture(catCanvas));
-  add(cat, 0.78, 1.03 + 15 * PX * 0.75, -0.44);
-  cat.scale.setScalar(0.75);
 
   // 吊り灯り(夜の手元を照らす)
   add(cylinder(0.006, 0.006, 1.2, mat(0x1d1210)), 0, 3.75, -0.7);
@@ -199,7 +196,6 @@ export function createCafe(canvas: HTMLCanvasElement) {
   function setRoom(id: RoomId) {
     for (const [key, room] of Object.entries(built)) room.group.visible = key === id;
   }
-  const setCat = (show: boolean) => { cat.visible = show; };
 
   const pointer = new THREE.Vector2();
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -235,5 +231,5 @@ export function createCafe(canvas: HTMLCanvasElement) {
     post.render(t);
   });
 
-  return { setTime, setGuest, setRoom, setCat };
+  return { setTime, setGuest, setRoom };
 }
