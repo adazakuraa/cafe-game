@@ -1,103 +1,149 @@
-// 客の立ち絵。座標は 240x340。
+// 客のドット絵(96x128)。腰から上で、106行目あたりがカウンターの高さ。
+import { Pixels, ellipse, poly, union, type Ramp } from './pixel';
+
 export type Expr = 'normal' | 'smile' | 'surprise';
-type Face = { brows: string; eye: number; mouth: string; mouthFill: string };
 
-const yunoFace: Record<Expr, Face> = {
-    normal:   { brows:'M100 82 L114 81 M126 81 L140 82', eye:3.5, mouth:'M113 111 L127 111', mouthFill:'none' },
-    smile:    { brows:'M100 81 Q107 77 114 80 M126 80 Q133 77 140 81', eye:1.6, mouth:'M111 108 Q120 117 129 108', mouthFill:'none' },
-    surprise: { brows:'M100 76 Q107 70 114 75 M126 75 Q133 70 140 76', eye:5.5, mouth:'M115 109 Q120 104 125 109 Q125 118 120 118 Q115 118 115 109Z', mouthFill:'#8c3d4a' }
-};
+const SKIN: Ramp = ['#a86a58', '#dba184', '#f2c3a2'];
+const SKIN_OLD: Ramp = ['#8f5a4c', '#c98f74', '#e2ad8e'];
+const GOLD: Ramp = ['#8a5f24', '#c8963f', '#f0cd76'];
+const INK = '#2a1a1c';
 
-function yuno(f: Face): string {
-  return `
-  <path d="M120 112 C90 112 78 130 70 160 L18 340 L222 340 L170 160 C162 130 150 112 120 112Z" fill="#5a2f4f"/>
-  <path d="M120 150 L96 340 L144 340Z" fill="#3f1f38"/>
-  <path d="M82 96 L104 150 L120 132 L136 150 L158 96 L140 128 L100 128Z" fill="#7d4569"/>
-  <ellipse cx="120" cy="40" rx="22" ry="24" fill="#2a2433"/>
-  <path d="M98 20 L146 56" stroke="#c99a45" stroke-width="4" stroke-linecap="round"/>
-  <path d="M76 100 C66 56 90 46 120 46 C150 46 174 56 164 100 L168 128 L148 108 L92 108 L72 128Z" fill="#2a2433"/>
-  <path d="M90 88 C90 62 104 56 120 56 C136 56 150 62 150 88 C150 112 134 128 120 128 C106 128 90 112 90 88Z" fill="#e9c4a8"/>
-  <path d="M88 90 C88 62 106 52 124 56 C112 70 102 76 88 90Z M124 56 C144 56 154 70 152 92 C142 80 132 70 124 56Z" fill="#2a2433"/>
-  <path d="${f.brows}" stroke="#2a2433" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <ellipse cx="107" cy="92" rx="3.5" ry="${f.eye}" fill="#2a2433"/>
-  <ellipse cx="133" cy="92" rx="3.5" ry="${f.eye}" fill="#2a2433"/>
-  <path d="${f.mouth}" stroke="#8c3d4a" stroke-width="2.5" fill="${f.mouthFill}" stroke-linecap="round"/>
-  <circle cx="88" cy="104" r="4" fill="#c99a45"/><circle cx="152" cy="104" r="4" fill="#c99a45"/>
-  <path d="M104 214 C96 240 98 258 120 260 C142 258 144 240 136 214 L128 220 L112 220Z" fill="#cbb78c"/>
-  <path d="M108 218 L132 218" stroke="#7a6542" stroke-width="3"/>
-  <path d="M70 196 C84 236 96 244 108 244 M170 196 C156 236 144 244 132 244" stroke="#7d4569" stroke-width="18" fill="none" stroke-linecap="round"/>
-  <circle cx="108" cy="244" r="9" fill="#e9c4a8"/><circle cx="132" cy="244" r="9" fill="#e9c4a8"/>
-  `;
+function face(p: Pixels, expr: Expr, skin: Ramp, brow: string, lip: string, browThick = 1): void {
+  const up = expr === 'surprise' ? -2 : expr === 'smile' ? -1 : 0;
+  for (let t = 0; t < browThick; t++) {
+    p.line(40, 29 + up - t, 45, 28 + up - t, brow);
+    p.line(51, 28 + up - t, 56, 29 + up - t, brow);
+  }
+  for (const x of [41, 52]) {
+    if (expr === 'smile') {
+      p.line(x, 34, x + 1, 33, INK); p.line(x + 2, 33, x + 3, 34, INK);
+    } else {
+      p.line(x, 32, x + 3, 32, INK);
+      p.dot(x, 33, '#f4e9df'); p.dot(x + 1, 33, INK); p.dot(x + 2, 33, INK); p.dot(x + 3, 33, '#f4e9df');
+      p.dot(x + 1, 34, INK); p.dot(x + 2, 34, '#6b4a48');
+      if (expr === 'surprise') { p.dot(x + 1, 35, INK); p.dot(x + 2, 35, INK); }
+    }
+  }
+  // 鼻と頬
+  p.line(49, 35, 49, 38, skin[0]); p.line(47, 39, 49, 39, skin[0]); p.dot(48, 35, skin[2]); p.dot(48, 36, skin[2]);
+  p.dot(40, 38, '#d98a78'); p.dot(41, 38, '#d98a78'); p.dot(55, 38, '#d98a78'); p.dot(56, 38, '#d98a78');
+  if (expr === 'surprise') p.shape(ellipse(48.5, 43.5, 2.2, 2.6), ['#4a1c20', '#5e252a', '#5e252a'], lip);
+  else if (expr === 'smile') { p.line(44, 42, 46, 44, lip); p.line(46, 44, 50, 44, lip); p.line(50, 44, 52, 42, lip); p.line(46, 43, 50, 43, '#f4e9df'); }
+  else { p.line(45, 43, 51, 43, lip); p.line(46, 44, 50, 44, skin[0]); }
 }
 
-const theoFace: Record<Expr, Face> = {
-    normal:   { brows:'M92 74 L110 74 M130 74 L148 74', eye:3.5, mouth:'M112 118 Q120 122 128 118', mouthFill:'none' },
-    smile:    { brows:'M92 73 Q101 68 110 72 M130 72 Q139 68 148 73', eye:1.5, mouth:'M108 114 Q120 134 132 114Z', mouthFill:'#8c3d4a' },
-    surprise: { brows:'M92 70 Q101 62 110 68 M130 68 Q139 62 148 70', eye:6, mouth:'M114 118 Q120 110 126 118 Q126 128 120 128 Q114 128 114 118Z', mouthFill:'#8c3d4a' }
+const head = (p: Pixels, skin: Ramp) => {
+  p.shape(poly(43, 40, 54, 40, 55, 55, 42, 55), [skin[0], skin[0], skin[1]]); // 首
+  p.shape(union(ellipse(48, 31, 12, 14), poly(37, 32, 60, 32, 55, 43, 50, 47, 46, 47, 41, 43)), skin);
 };
 
-function theo(f: Face): string {
-  return `
-  <circle cx="176" cy="196" r="54" fill="#9a6b3c"/>
-  <path d="M150 170 Q176 150 210 172" stroke="#6d4726" stroke-width="7" fill="none"/>
-  <path d="M120 132 C72 132 52 180 48 240 L44 340 L196 340 L192 240 C188 180 168 132 120 132Z" fill="#6f8a4e"/>
-  <path d="M120 140 L120 340" stroke="#536b39" stroke-width="3"/>
-  <path d="M88 138 Q120 176 152 138 L140 128 L100 128Z" fill="#efe6cf"/>
-  <path d="M158 150 L100 300" stroke="#6d4726" stroke-width="9"/>
-  <g fill="#7a4a2b">
-    <circle cx="82" cy="66" r="22"/><circle cx="102" cy="44" r="24"/><circle cx="134" cy="42" r="25"/><circle cx="157" cy="64" r="22"/><circle cx="72" cy="92" r="15"/><circle cx="168" cy="90" r="15"/>
-  </g>
-  <circle cx="120" cy="90" r="42" fill="#f0cda9"/>
-  <path d="M80 78 Q98 48 132 56 Q150 58 160 78 Q140 66 128 70 Q108 76 80 78Z" fill="#7a4a2b"/>
-  <path d="M146 40 C156 16 176 14 186 20 C180 36 164 46 146 40Z" fill="#8fae5d"/>
-  <path d="M146 40 L178 22" stroke="#536b39" stroke-width="2"/>
-  <path d="${f.brows}" stroke="#5a341d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <circle cx="101" cy="94" r="15" fill="#dfeef0" fill-opacity=".45" stroke="#3b3b45" stroke-width="3"/>
-  <circle cx="139" cy="94" r="15" fill="#dfeef0" fill-opacity=".45" stroke="#3b3b45" stroke-width="3"/>
-  <path d="M116 93 L124 93" stroke="#3b3b45" stroke-width="3"/>
-  <ellipse cx="101" cy="95" rx="3.5" ry="${f.eye}" fill="#2a2433"/>
-  <ellipse cx="139" cy="95" rx="3.5" ry="${f.eye}" fill="#2a2433"/>
-  <path d="${f.mouth}" stroke="#8c3d4a" stroke-width="2.5" fill="${f.mouthFill}" stroke-linecap="round"/>
-  <path d="M62 200 Q56 262 96 262 M178 200 Q184 262 144 262" stroke="#7f9c5b" stroke-width="22" fill="none" stroke-linecap="round"/>
-  <rect x="100" y="228" width="40" height="52" rx="10" fill="#cfe4e2" fill-opacity=".75"/>
-  <rect x="104" y="220" width="32" height="10" rx="3" fill="#6d4726"/>
-  <path d="M120 276 L120 244 M120 258 Q108 254 108 244 Q120 246 120 258 M120 252 Q132 248 132 238 Q120 240 120 252" stroke="#4f7a3a" stroke-width="3" fill="#8fae5d"/>
-  <circle cx="98" cy="262" r="10" fill="#f0cda9"/><circle cx="142" cy="262" r="10" fill="#f0cda9"/>
-  `;
+const hands = (p: Pixels, skin: Ramp) => {
+  for (const x of [39, 58]) {
+    p.shape(ellipse(x, 101, 5, 4.5), skin);
+    p.line(x - 2, 102, x - 2, 104, skin[0]); p.line(x + 1, 102, x + 1, 104, skin[0]);
+  }
+};
+
+function yuno(p: Pixels, e: Expr): void {
+  const HAIR: Ramp = ['#17101c', '#2b2033', '#55415f'];
+  const CLOAK: Ramp = ['#2f1630', '#54294c', '#7c4670'];
+  const COLLAR: Ramp = ['#4a2546', '#78426a', '#a46691'];
+  p.shape(poly(34, 22, 62, 22, 68, 50, 72, 82, 60, 78, 36, 78, 24, 82, 28, 50), HAIR);
+  p.shape(poly(38, 52, 58, 52, 74, 62, 80, 86, 88, 128, 8, 128, 16, 86, 22, 62), CLOAK);
+  p.line(48, 72, 44, 127, CLOAK[0]); p.line(30, 90, 24, 127, CLOAK[0]); p.line(66, 90, 74, 127, CLOAK[0]); p.line(31, 90, 25, 127, CLOAK[2]);
+  head(p, SKIN);
+  p.shape(poly(36, 46, 43, 55, 48, 62, 53, 55, 60, 46, 62, 60, 48, 72, 34, 60), COLLAR);
+  p.shape(ellipse(48, 63, 3, 3), GOLD);
+  p.shape(poly(35, 36, 35, 22, 40, 16, 50, 15, 47, 21, 42, 25, 39, 31, 38, 45, 35, 46), HAIR);
+  p.shape(poly(49, 15, 57, 17, 61, 23, 61, 45, 58, 44, 57, 30, 53, 23), HAIR);
+  p.shape(ellipse(48, 12, 8, 7), HAIR);
+  p.line(38, 5, 60, 19, GOLD[1]); p.line(38, 6, 60, 20, GOLD[0]); p.shape(ellipse(38, 5, 2, 2), GOLD);
+  face(p, e, SKIN, '#2b2033', '#9a3c4a');
+  p.dot(36, 41, GOLD[2]); p.dot(36, 42, GOLD[1]); p.dot(60, 41, GOLD[2]); p.dot(60, 42, GOLD[1]);
+  p.shape(poly(22, 64, 30, 70, 32, 88, 42, 96, 36, 106, 20, 96, 16, 80), COLLAR);
+  p.shape(poly(74, 64, 66, 70, 64, 88, 54, 96, 60, 106, 76, 96, 80, 80), COLLAR);
+  p.shape(union(ellipse(48, 99, 9, 8), poly(43, 88, 53, 88, 52, 96, 44, 96)), ['#8a7450', '#bda572', '#dcc795']);
+  p.line(43, 91, 53, 91, '#5e3a24');
+  hands(p, SKIN);
 }
 
-const baldFace: Record<Expr, Face> = {
-    normal:   { brows:'M92 80 L114 82 M126 82 L148 80', eye:3.5, mouth:'M110 131 L130 131', mouthFill:'none' },
-    smile:    { brows:'M92 78 Q103 72 114 78 M126 78 Q137 72 148 78', eye:1.4, mouth:'M106 128 Q120 142 134 128Z', mouthFill:'#7a3b3b' },
-    surprise: { brows:'M92 72 Q103 62 114 72 M126 72 Q137 62 148 72', eye:5.5, mouth:'M113 132 Q120 124 127 132 Q127 143 120 143 Q113 143 113 132Z', mouthFill:'#7a3b3b' }
-};
-
-function bald(f: Face): string {
-  return `
-  <path d="M46 150 L194 150 L206 340 L34 340Z" fill="#35506b"/>
-  <path d="M92 150 L120 236 L148 150Z" fill="#e8e1cf"/>
-  <path d="M92 150 L120 236 L106 340 M148 150 L120 236" stroke="#24384d" stroke-width="5" fill="none"/>
-  <path d="M74 216 Q120 268 166 216" stroke="#c99a45" stroke-width="3" fill="none"/>
-  <circle cx="166" cy="224" r="13" fill="#c99a45"/><circle cx="166" cy="224" r="8" fill="#f3ecd8"/><path d="M166 224 L166 218 M166 224 L171 226" stroke="#24384d" stroke-width="1.8"/>
-  <rect x="82" y="56" width="76" height="92" rx="16" fill="#d9ab8c"/>
-  <path d="M70 74 L82 66 L82 112 L70 104Z M170 74 L158 66 L158 112 L170 104Z" fill="#d8d6cf"/>
-  <path d="M74 66 L78 34 L166 34 L168 66Z" fill="#4a4540"/>
-  <rect x="68" y="60" width="112" height="12" rx="4" fill="#35302c"/>
-  <path d="${f.brows}" stroke="#d8d6cf" stroke-width="7" fill="none" stroke-linecap="round"/>
-  <ellipse cx="103" cy="92" rx="3.5" ry="${f.eye}" fill="#2a2433"/>
-  <ellipse cx="137" cy="92" rx="3.5" ry="${f.eye}" fill="#2a2433"/>
-  <circle cx="137" cy="92" r="12" fill="none" stroke="#c99a45" stroke-width="3"/>
-  <path d="M148 98 Q166 130 152 152" stroke="#c99a45" stroke-width="1.5" fill="none"/>
-  <path d="${f.mouth}" stroke="#7a3b3b" stroke-width="3" fill="${f.mouthFill}" stroke-linecap="round"/>
-  <path d="M120 106 C104 100 92 108 84 124 C100 124 112 120 120 114 C128 120 140 124 156 124 C148 108 136 100 120 106Z" fill="#e4e2db"/>
-  <path d="M48 162 L40 262 L96 270 M192 162 L200 262 L144 270" stroke="#3f5f7f" stroke-width="24" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-  <circle cx="100" cy="270" r="11" fill="#d9ab8c"/><circle cx="140" cy="270" r="11" fill="#d9ab8c"/>
-  `;
+function theo(p: Pixels, e: Expr): void {
+  const HAIR: Ramp = ['#4a2716', '#74431f', '#a4682f'];
+  const COAT: Ramp = ['#354425', '#566b37', '#7d934f'];
+  const LEATHER: Ramp = ['#4a2c18', '#744728', '#a06c40'];
+  p.shape(ellipse(71, 84, 16, 22), LEATHER);
+  p.shape(poly(38, 52, 58, 52, 72, 60, 76, 90, 78, 128, 18, 128, 20, 90, 24, 60), COAT);
+  p.line(48, 68, 48, 127, COAT[0]); p.line(49, 68, 49, 127, COAT[2]);
+  for (const y of [78, 90]) p.shape(ellipse(52, y, 1.8, 1.8), LEATHER);
+  head(p, SKIN);
+  p.shape(poly(40, 50, 48, 62, 56, 50, 62, 56, 52, 70, 48, 64, 44, 70, 34, 56), ['#b9a98a', '#e4d8bc', '#f7efdb']);
+  face(p, e, SKIN, '#5a3018', '#9a4844');
+  const curls: [number, number, number][] = [[37, 22, 6], [41, 16, 7], [49, 13, 8], [57, 17, 7], [61, 24, 6], [35, 29, 4], [62, 31, 4], [45, 20, 5], [54, 21, 5]];
+  for (const [x, y, r] of curls) p.shape(ellipse(x, y, r, r), HAIR);
+  p.shape(poly(56, 8, 63, 2, 72, 2, 69, 8, 61, 11), ['#4d6b2a', '#769b3e', '#a7c766']);
+  p.line(57, 9, 68, 4, '#4d6b2a');
+  // 丸眼鏡
+  for (const cx of [43, 54]) {
+    for (let a = 0; a < 48; a++) {
+      const t = (a / 48) * Math.PI * 2;
+      p.dot(Math.round(cx - 0.5 + Math.cos(t) * 5), Math.round(33 + Math.sin(t) * 4.6), '#3a343c');
+    }
+    p.dot(cx - 3, 31, '#eaf6f8');
+  }
+  p.line(48, 32, 49, 32, '#3a343c');
+  p.line(68, 60, 32, 108, LEATHER[0]); p.line(69, 60, 33, 108, LEATHER[1]); p.line(70, 60, 34, 108, LEATHER[2]);
+  p.shape(poly(24, 61, 33, 66, 32, 88, 42, 98, 36, 107, 21, 96, 18, 78), COAT);
+  p.shape(poly(72, 61, 63, 66, 64, 88, 55, 98, 61, 107, 75, 96, 78, 78), COAT);
+  p.shape(poly(40, 84, 57, 84, 58, 106, 39, 106), ['#6f9a9a', '#a7cbc6', '#dcf0e8']);
+  p.shape(poly(42, 80, 55, 80, 55, 84, 42, 84), LEATHER);
+  p.line(48, 104, 48, 91, '#3f6a2c');
+  p.shape(ellipse(45, 93, 3.4, 2), ['#4d6b2a', '#769b3e', '#a7c766']);
+  p.shape(ellipse(52, 90, 3.4, 2), ['#4d6b2a', '#769b3e', '#a7c766']);
+  hands(p, SKIN);
 }
 
-export const figures = {
-  yuno: (e: Expr) => yuno(yunoFace[e]),
-  theo: (e: Expr) => theo(theoFace[e]),
-  bald: (e: Expr) => bald(baldFace[e]),
-};
-export type GuestId = keyof typeof figures;
+function bald(p: Pixels, e: Expr): void {
+  const GREY: Ramp = ['#8d8a88', '#c3c0ba', '#ebe8df'];
+  const COAT: Ramp = ['#1b2a40', '#30486a', '#4e6d92'];
+  const CAP: Ramp = ['#27211f', '#453b36', '#675a50'];
+  p.shape(poly(36, 52, 60, 52, 78, 60, 82, 90, 82, 128, 14, 128, 14, 90, 18, 60), COAT);
+  head(p, SKIN_OLD);
+  p.shape(poly(39, 52, 57, 52, 48, 88), ['#b9ac90', '#ddd2b8', '#f2ead6']);
+  p.shape(poly(40, 66, 48, 88, 56, 66, 58, 108, 38, 108), ['#4c2a22', '#754237', '#9c604f']);
+  p.line(39, 53, 47, 88, COAT[2]); p.line(57, 53, 49, 88, COAT[0]);
+  for (let x = 40; x <= 66; x++) p.dot(x, Math.round(82 + 9 * Math.sin(((x - 40) / 26) * Math.PI)), x % 2 ? GOLD[1] : GOLD[2]);
+  p.shape(ellipse(68, 82, 4.5, 4.5), GOLD); p.shape(ellipse(68, 82, 2.5, 2.5), ['#d9ceb0', '#f3ecd8', '#fff'], GOLD[0]);
+  p.line(68, 82, 68, 80, INK);
+  p.shape(poly(34, 24, 39, 24, 39, 40, 36, 38), GREY); p.shape(poly(57, 24, 62, 24, 60, 38, 57, 40), GREY);
+  face(p, e, SKIN_OLD, GREY[2], '#7a3b3b', 2);
+  p.line(38, 36, 40, 38, SKIN_OLD[0]); p.line(58, 36, 56, 38, SKIN_OLD[0]);
+  p.shape(poly(48, 39, 43, 39, 39, 43, 38, 47, 44, 44, 48, 42, 52, 44, 58, 47, 57, 43, 53, 39), GREY);
+  p.shape(poly(34, 24, 36, 13, 44, 9, 56, 10, 62, 16, 62, 24), CAP);
+  p.shape(poly(31, 22, 62, 22, 66, 26, 31, 26), CAP);
+  for (let a = 0; a < 40; a++) {
+    const t = (a / 40) * Math.PI * 2;
+    p.dot(Math.round(53.5 + Math.cos(t) * 4.6), Math.round(33 + Math.sin(t) * 4.4), GOLD[1]);
+  }
+  p.line(58, 35, 61, 48, GOLD[0]); p.line(61, 48, 58, 58, GOLD[0]);
+  p.shape(poly(18, 60, 29, 66, 29, 88, 41, 97, 35, 107, 17, 97, 12, 80), COAT);
+  p.shape(poly(78, 60, 67, 66, 67, 88, 56, 97, 62, 107, 79, 97, 84, 80), COAT);
+  hands(p, SKIN_OLD);
+}
+
+const painters = { yuno, theo, bald };
+export type GuestId = keyof typeof painters;
+
+export function drawGuest(id: GuestId, expr: Expr): HTMLCanvasElement {
+  const p = new Pixels(96, 128);
+  painters[id](p, expr);
+  return p.toCanvas();
+}
+
+export function drawCat(): HTMLCanvasElement {
+  const p = new Pixels(48, 32);
+  const FUR: Ramp = ['#150e12', '#2b2026', '#58444a'];
+  p.shape(union(ellipse(28, 24, 14, 8), poly(38, 22, 46, 24, 46, 30, 32, 31)), FUR);
+  p.shape(union(ellipse(13, 18, 9, 8), poly(5, 16, 6, 5, 12, 11), poly(14, 11, 21, 5, 22, 17)), FUR);
+  p.line(8, 18, 11, 18, '#e5b259'); p.line(16, 18, 19, 18, '#e5b259'); p.dot(13, 21, '#b0706a');
+  return p.toCanvas();
+}

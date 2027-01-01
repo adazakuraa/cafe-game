@@ -1,6 +1,6 @@
 import './style.css';
-import { figures, type GuestId } from './art/figures';
-import { back, front, times, type TimeId } from './art/scene';
+import type { GuestId } from './art/figures';
+import { createCafe, times, type TimeId } from './scene/cafe';
 import { guests } from './data/guests';
 
 const state: { time: TimeId; guest: GuestId; node: string } = { time: 'evening', guest: 'yuno', node: 'start' };
@@ -8,16 +8,7 @@ const state: { time: TimeId; guest: GuestId; node: string } = { time: 'evening',
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
   <div class="stage">
-    <svg viewBox="0 0 390 500" preserveAspectRatio="xMidYMax slice" role="img">
-      ${back()}
-      <g transform="translate(75 170)"><g class="guest"></g></g>
-      ${front()}
-      <rect class="tint" width="390" height="560"/>
-      <radialGradient id="lamp"><stop offset="0" stop-color="#ffd68c" stop-opacity=".55"/><stop offset=".65" stop-color="#ffd68c" stop-opacity="0"/></radialGradient>
-      <circle class="glow" cx="318" cy="118" r="125" fill="url(#lamp)"/>
-      <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2"/><feColorMatrix type="saturate" values="0"/></filter>
-      <rect class="grain" width="390" height="560" filter="url(#grain)"/>
-    </svg>
+    <canvas role="img"></canvas>
     <div class="switch times" role="group" aria-label="時間帯(見本の切り替え)"></div>
   </div>
   <div class="talk">
@@ -37,20 +28,20 @@ function button(label: string, pressed: boolean | null, onClick: () => void): HT
   return b;
 }
 
+const canvas = $<HTMLCanvasElement>('canvas');
+let cafe: ReturnType<typeof createCafe> | null = null;
+try {
+  cafe = createCafe(canvas);
+} catch {
+  canvas.replaceWith(Object.assign(document.createElement('p'), { className: 'nogl', textContent: 'この端末では店内を表示できません(WebGLが必要です)。' }));
+}
+
 function render(): void {
-  const time = times[state.time];
   const guest = guests[state.guest];
   const node = guest.nodes[state.node];
-  const svg = $<SVGSVGElement>('svg');
-  const vars: Record<string, string> = {
-    '--sky-top': time.skyTop, '--sky-low': time.skyLow, '--town': time.town, '--lights': time.lights,
-    '--orb': time.orb, '--orb-x': `${time.orbX}px`, '--orb-y': `${time.orbY}px`,
-    '--tint': time.tint, '--tint-opacity': String(time.tintOpacity), '--glow': String(time.glow),
-    '--rain': time.rain ? '.7' : '0',
-  };
-  for (const [key, value] of Object.entries(vars)) svg.style.setProperty(key, value);
-  svg.setAttribute('aria-label', `カフェの店内、${time.label}。カウンターの向こうに${guest.name}がいる`);
-  $('.guest').innerHTML = figures[state.guest](node.expr);
+  cafe?.setTime(state.time);
+  cafe?.setGuest(state.guest, node.expr);
+  canvas.setAttribute('aria-label', `カフェの店内、${times[state.time].label}。カウンターの向こうに${guest.name}がいる`);
 
   const name = $<HTMLElement>('.name');
   name.textContent = guest.name;

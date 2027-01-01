@@ -4,7 +4,8 @@ html, body { margin: 0; height: 100%; background: #1c120f; }
 body { display: flex; justify-content: center; font-family: 'Zen Kaku Gothic New', sans-serif; color: var(--paper); }
 #app { width: 100%; max-width: 480px; height: 100dvh; display: flex; flex-direction: column; background: var(--wood); }
 .stage { position: relative; flex: 1; min-height: 0; }
-.stage svg { display: block; width: 100%; height: 100%; }
+.stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+.nogl { margin: 80px 24px; }
 button { font: inherit; font-weight: 700; cursor: pointer; }
 button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 
@@ -23,22 +24,6 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 .line { margin: 0; font-family: 'Shippori Mincho', serif; font-size: 17px; line-height: 1.7; }
 .choices { display: flex; flex-direction: column; gap: 8px; min-height: 104px; }
 .choices button { min-height: 48px; padding: 8px 16px; text-align: left; border: 1.5px solid #8a6a3f; border-radius: 4px; background: #4a2d20; color: var(--paper); font-size: 15px; }
-
-.tint { fill: var(--tint); opacity: var(--tint-opacity); mix-blend-mode: multiply; pointer-events: none; }
-.glow { opacity: var(--glow); pointer-events: none; }
-.grain { opacity: .13; mix-blend-mode: overlay; pointer-events: none; }
-.rain { opacity: var(--rain); animation: rain .6s linear infinite; }
-.steam { animation: steam 3.2s ease-in-out infinite; }
-.steam.late { animation-delay: 1.4s; }
-.guest { animation: breathe 4.5s ease-in-out infinite; }
-.tail { transform-origin: 340px 462px; animation: sway 5s ease-in-out infinite; }
-.pendulum { transform-origin: 27px 302px; animation: swing 2s ease-in-out infinite; }
-@keyframes rain { from { transform: translateY(-40px); } to { transform: translateY(0); } }
-@keyframes steam { 0% { transform: translateY(6px); opacity: 0; } 40% { opacity: .75; } 100% { transform: translateY(-22px); opacity: 0; } }
-@keyframes breathe { 50% { transform: translateY(2px); } }
-@keyframes sway { 50% { transform: rotate(2deg); } }
-@keyframes swing { 0%, 100% { transform: rotate(8deg); } 50% { transform: rotate(-8deg); } }
-@media (prefers-reduced-motion: reduce) { .rain, .steam, .guest, .tail, .pendulum { animation: none; } }
 
 /* 背の低いスマホでは会話欄を詰め、客の顔が切れないようにする */
 @media (max-height: 700px) {
