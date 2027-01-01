@@ -83,6 +83,25 @@ export function clockFace(): THREE.Texture {
     g.fillStyle = '#e9ddbd'; g.fillRect(0, 0, 48, 48);
     g.fillStyle = '#3a2016';
     for (let i = 0; i < 12; i++) g.fillRect(Math.round(23 + Math.cos((i / 6) * Math.PI) * 18), Math.round(23 + Math.sin((i / 6) * Math.PI) * 18), 2, 2);
-    g.fillRect(23, 10, 2, 15); g.fillRect(23, 23, 11, 2);
+      }));
+}
+
+export function globeMap(): THREE.Texture {
+  return toTexture(make(128, 64, (g) => {
+    g.fillStyle = '#25405e'; g.fillRect(0, 0, 128, 64);
+    g.strokeStyle = '#6f88a0'; g.lineWidth = 1;
+    for (let x = 0; x < 128; x += 16) g.strokeRect(x + 0.5, -1, 16, 66);
+    g.strokeRect(-1, 21.5, 130, 21);
+    g.strokeStyle = '#e8c878'; g.fillStyle = '#ffe9ad';
+    for (let n = 0; n < 12; n++) {
+      let x = (n * 43) % 120 + 4, y = (n * 29) % 48 + 8;
+      g.beginPath(); g.moveTo(x, y);
+      for (let i = 0; i < 3; i++) {
+        g.fillRect(x - 1, y - 1, 3, 3);
+        x += Math.round(random() * 14 - 5); y += Math.round(random() * 12 - 6);
+        g.lineTo(x, y);
+      }
+      g.stroke(); g.fillRect(x - 1, y - 1, 3, 3);
+    }
   }));
 }

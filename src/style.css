@@ -9,9 +9,10 @@ body { display: flex; justify-content: center; font-family: 'Zen Kaku Gothic New
 button { font: inherit; font-weight: 700; cursor: pointer; }
 button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 
-.times { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; display: flex; gap: 6px; }
-.times button { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--brass); border-radius: 22px; background: rgba(44, 30, 24, .8); color: var(--paper); font-size: 14px; }
-.times button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
+.picker { display: flex; flex-direction: column; gap: 6px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; border-bottom: 3px solid var(--brass); }
+.switch.plans, .switch.times { display: flex; gap: 6px; }
+.plans button, .times button { flex: 1; min-height: 40px; padding: 0 6px; border: 1.5px solid var(--brass); border-radius: 20px; background: transparent; color: var(--paper); font-size: 13px; }
+.plans button[aria-pressed='true'], .times button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
 
 .talk { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 0 12px max(12px, env(safe-area-inset-bottom)); border-top: 3px solid var(--brass); }
 .tabs { display: flex; justify-content: flex-end; gap: 4px; margin-top: 8px; }

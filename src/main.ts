@@ -1,15 +1,19 @@
 import './style.css';
 import type { GuestId } from './art/figures';
 import { createCafe, times, type TimeId } from './scene/cafe';
+import { rooms, type RoomId } from './scene/rooms';
 import { guests } from './data/guests';
 
-const state: { time: TimeId; guest: GuestId; node: string } = { time: 'evening', guest: 'yuno', node: 'start' };
+const state: { time: TimeId; guest: GuestId; node: string; room: RoomId; cat: boolean } = { time: 'evening', guest: 'yuno', node: 'start', room: 'window', cat: false };
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
+  <header class="picker">
+    <div class="switch plans" role="group" aria-label="店内の候補"></div>
+    <div class="switch times" role="group" aria-label="時間帯(見本の切り替え)"></div>
+  </header>
   <div class="stage">
     <canvas role="img"></canvas>
-    <div class="switch times" role="group" aria-label="時間帯(見本の切り替え)"></div>
   </div>
   <div class="talk">
     <div class="switch tabs" role="group" aria-label="客(見本の切り替え)"></div>
@@ -40,6 +44,8 @@ function render(): void {
   const guest = guests[state.guest];
   const node = guest.nodes[state.node];
   cafe?.setTime(state.time);
+  cafe?.setRoom(state.room);
+  cafe?.setCat(state.cat);
   cafe?.setGuest(state.guest, node.expr);
   canvas.setAttribute('aria-label', `カフェの店内、${times[state.time].label}。カウンターの向こうに${guest.name}がいる`);
 
@@ -50,6 +56,9 @@ function render(): void {
 
   $('.times').replaceChildren(...(Object.keys(times) as TimeId[]).map((id) =>
     button(times[id].label, id === state.time, () => { state.time = id; render(); })));
+  $('.plans').replaceChildren(
+    ...(Object.keys(rooms) as RoomId[]).map((id) => button(rooms[id].label, id === state.room, () => { state.room = id; render(); })),
+    button('猫', state.cat, () => { state.cat = !state.cat; render(); }));
   $('.tabs').replaceChildren(...(Object.keys(guests) as GuestId[]).map((id) =>
     button(guests[id].name, id === state.guest, () => { state.guest = id; state.node = 'start'; render(); })));
   $('.choices').replaceChildren(...node.choices.map(([label, next]) =>
