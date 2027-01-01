@@ -1,20 +1,28 @@
 // 店の奥の壁。単位はおよそメートル。建具は実際にありうる寸法と作りにする。
 // 窓=時刻と天気 / 時計=時刻 / 本と天球儀・星図=話の糸口 
 import * as THREE from 'three';
-import { clockFace, globeMap, transom, wallpaper } from './textures';
+import { clockFace, fanlight, globeMap, wallpaper } from './textures';
 import type { Kit } from './kit';
 
 export type Room = { group: THREE.Group; hour: THREE.Object3D; minute: THREE.Object3D };
 
 const WALL = -2.4;
-type Opening = { x: number; width: number; bottom: number; top: number };
+/** arch は top より上に足す半円(楕円)の高さ */
+type Opening = { x: number; width: number; bottom: number; top: number; arch?: number };
 
 /** 壁と腰板と天井の梁。openings は窓や扉の穴。 */
 function wall(kit: Kit, group: THREE.Group, openings: Opening[]): void {
   const shape = new THREE.Shape([new THREE.Vector2(-5, 0), new THREE.Vector2(5, 0), new THREE.Vector2(5, 5), new THREE.Vector2(-5, 5)]);
-  for (const { x, width, bottom, top } of openings) {
+  for (const { x, width, bottom, top, arch } of openings) {
     const [l, r] = [x - width / 2, x + width / 2];
-    shape.holes.push(new THREE.Path([new THREE.Vector2(l, bottom), new THREE.Vector2(r, bottom), new THREE.Vector2(r, top), new THREE.Vector2(l, top)]));
+    const hole = new THREE.Path();
+    hole.moveTo(l, bottom);
+    hole.lineTo(r, bottom);
+    hole.lineTo(r, top);
+    if (arch) hole.absellipse(x, top, width / 2, arch, 0, Math.PI, false, 0);
+    else hole.lineTo(l, top);
+    hole.lineTo(l, bottom);
+    shape.holes.push(hole);
   }
   const paper = wallpaper();
   paper.repeat.set(2.2, 2.2);
@@ -31,18 +39,21 @@ function wall(kit: Kit, group: THREE.Group, openings: Opening[]): void {
   kit.add(kit.box(10, 0.16, 0.22, kit.darkWood), 0, 3.46, WALL + 0.11, group);
 }
 
-/** 窓枠と桟。上の欄間だけ色ガラス。 */
+/** 窓枠と桟。上のアーチは色ガラス。 */
 function frame(kit: Kit, group: THREE.Group, o: Opening, panes: number): void {
-  const { x, width, bottom, top } = o;
+  const { x, width, bottom, top, arch = 0.3 } = o;
   const middle = (bottom + top) / 2;
   for (const side of [-1, 1]) kit.add(kit.box(0.08, top - bottom + 0.08, 0.12, kit.darkWood), x + side * (width / 2 + 0.02), middle, WALL + 0.02, group);
   for (const y of [bottom, top]) kit.add(kit.box(width + 0.12, 0.08, 0.12, kit.darkWood), x, y, WALL + 0.02, group);
-  const transomY = top - 0.3;
-  kit.add(kit.box(width, 0.055, 0.08, kit.darkWood), x, transomY, WALL + 0.02, group);
-  for (let i = 1; i < panes; i++) kit.add(kit.box(0.045, transomY - bottom, 0.06, kit.darkWood), x - width / 2 + (width * i) / panes, (bottom + transomY) / 2, WALL, group);
-  kit.add(kit.box(width, 0.025, 0.04, kit.darkWood), x, bottom + (transomY - bottom) * 0.62, WALL, group);
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.27), new THREE.MeshBasicMaterial({ map: transom(Math.max(3, Math.round(width / 0.22))), transparent: true, opacity: 0.85 }));
-  kit.add(glass, x, top - 0.15, WALL - 0.01, group);
+  for (let i = 1; i < panes; i++) kit.add(kit.box(0.04, top - bottom, 0.06, kit.darkWood), x - width / 2 + (width * i) / panes, middle, WALL, group);
+  const curve = new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => {
+    const a = (i / 24) * Math.PI;
+    return new THREE.Vector3(x + Math.cos(a) * (width / 2 + 0.02), top + Math.sin(a) * (arch + 0.02), WALL + 0.04);
+  }));
+  kit.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.045, 8), kit.darkWood), 0, 0, 0, group);
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(1, 48, 0, Math.PI), new THREE.MeshBasicMaterial({ map: fanlight(), transparent: true, opacity: 0.88 }));
+  glass.scale.set(width / 2, arch, 1);
+  kit.add(glass, x, top, WALL - 0.01, group);
 }
 
 function window_(kit: Kit, group: THREE.Group, o: Opening, panes: number): void {
@@ -50,17 +61,17 @@ function window_(kit: Kit, group: THREE.Group, o: Opening, panes: number): void 
   kit.add(kit.box(o.width + 0.22, 0.06, 0.2, kit.topWood), o.x, o.bottom - 0.05, WALL + 0.09, group);
   const cloth = kit.mat(0x8c3a30, { roughness: 1, side: THREE.DoubleSide });
   const height = o.top - o.bottom;
-  kit.add(kit.cylinder(0.014, 0.014, o.width + 0.4, kit.brass), o.x, o.top + 0.1, WALL + 0.13, group).rotation.z = Math.PI / 2;
+  kit.add(kit.cylinder(0.014, 0.014, o.width + 0.4, kit.brass), o.x, o.top - 0.07, WALL + 0.13, group).rotation.z = Math.PI / 2;
   for (const side of [-1, 1]) {
     // 途中を紐で束ねたカーテン
     const s = new THREE.Shape([
       new THREE.Vector2(0, 0), new THREE.Vector2(0.26, 0), new THREE.Vector2(0.1, -height * 0.62),
-      new THREE.Vector2(0.19, -height - 0.08), new THREE.Vector2(0, -height - 0.08),
+      new THREE.Vector2(0.19, -height), new THREE.Vector2(0, -height),
     ]);
     const curtain = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false }), cloth);
     curtain.scale.x = -side;
-    kit.add(curtain, o.x + side * (o.width / 2 + 0.14), o.top + 0.09, WALL + 0.1, group);
-    kit.add(kit.box(0.14, 0.045, 0.07, kit.brass), o.x + side * (o.width / 2 + 0.08), o.top + 0.09 - height * 0.62, WALL + 0.13, group);
+    kit.add(curtain, o.x + side * (o.width / 2 + 0.19), o.top - 0.08, WALL + 0.1, group);
+    kit.add(kit.box(0.14, 0.045, 0.07, kit.brass), o.x + side * (o.width / 2 + 0.13), o.top - height * 0.62, WALL + 0.13, group);
   }
 }
 
@@ -117,11 +128,11 @@ function globe(kit: Kit, group: THREE.Group, x: number, y: number): void {
 // 中央の大窓を、腰より高い本棚ではさむ。横は中央から ±1.4 が、どの端末でも必ず見える。
 export function buildRoom(kit: Kit): Room {
   const group = new THREE.Group();
-  const main: Opening = { x: 0, width: 1.5, bottom: 1.12, top: 2.8 };
+  const main: Opening = { x: 0, width: 1.5, bottom: 1.12, top: 2.5, arch: 0.38 };
   wall(kit, group, [main]);
   window_(kit, group, main, 3);
   bookcase(kit, group, -2.4, -0.98, 1.92, 1);
   bookcase(kit, group, 0.98, 2.4, 1.92, 4);
   globe(kit, group, -1.14, 1.95);
-  return { group, ...clock(kit, group, 1.14, 2.5) };
+  return { group, ...clock(kit, group, 1.19, 2.5) };
 }
