@@ -1,0 +1,88 @@
+// 店内で使う模様を、その場で描く(画像ファイルなし)。
+import * as THREE from 'three';
+
+export function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(canvas);
+  t.magFilter = THREE.NearestFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function make(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d')!);
+  return c;
+}
+
+// 毎回同じ模様になる乱数
+let seed = 7;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+export function wood(base: [number, number, number], planks = 4, repeatX = 1, repeatY = 1): THREE.Texture {
+  const t = toTexture(make(64, 64, (g) => {
+    const width = 64 / planks;
+    for (let i = 0; i < planks; i++) {
+      const k = 0.85 + random() * 0.3;
+      for (let y = 0; y < 64; y++) {
+        for (let x = 0; x < width; x++) {
+          const grain = k * (0.9 + random() * 0.2) * (Math.sin(x * 1.7 + Math.sin(y / 9 + i) * 2) > 0.8 ? 0.8 : 1) * (x < 1 ? 0.5 : 1);
+          g.fillStyle = `rgb(${base.map((v) => Math.round(v * grain)).join(',')})`;
+          g.fillRect(i * width + x, y, 1, 1);
+        }
+      }
+    }
+  }));
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  return t;
+}
+
+export function wallpaper(): THREE.Texture {
+  const t = toTexture(make(32, 32, (g) => {
+    g.fillStyle = '#3d5a4a'; g.fillRect(0, 0, 32, 32);
+    g.fillStyle = '#466753';
+    for (const [cx, cy] of [[8, 8], [24, 24]]) {
+      for (let y = -6; y <= 6; y++) g.fillRect(cx - (4 - Math.abs(Math.abs(y) - 3)), cy + y, (4 - Math.abs(Math.abs(y) - 3)) * 2, 1);
+    }
+    for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect((random() * 32) | 0, (random() * 32) | 0, 1, 1); }
+  }));
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2.5, 2.5);
+  return t;
+}
+
+export function stainedGlass(): THREE.Texture {
+  return toTexture(make(128, 64, (g) => {
+    const colors = ['#5f8f7a', '#c99040', '#8fae9a', '#b4573c', '#d8b56a', '#4e7488'];
+    const ring = (r0: number, r1: number, n: number, shift: number) => {
+      for (let i = 0; i < n; i++) {
+        g.beginPath();
+        g.arc(64, 64, r1, Math.PI + (i * Math.PI) / n, Math.PI + ((i + 1) * Math.PI) / n);
+        g.arc(64, 64, r0, Math.PI + ((i + 1) * Math.PI) / n, Math.PI + (i * Math.PI) / n, true);
+        g.closePath();
+        g.fillStyle = colors[(i + shift) % colors.length]; g.fill();
+        g.strokeStyle = '#2a1a12'; g.lineWidth = 2; g.stroke();
+      }
+    };
+    ring(40, 64, 9, 0); ring(20, 40, 6, 3); ring(0, 20, 3, 1);
+  }));
+}
+
+export function radialGlow(color: string): THREE.Texture {
+  return new THREE.CanvasTexture(make(64, 64, (g) => {
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, color); r.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  }));
+}
+
+export function clockFace(): THREE.Texture {
+  return toTexture(make(48, 48, (g) => {
+    g.fillStyle = '#e9ddbd'; g.fillRect(0, 0, 48, 48);
+    g.fillStyle = '#3a2016';
+    for (let i = 0; i < 12; i++) g.fillRect(Math.round(23 + Math.cos((i / 6) * Math.PI) * 18), Math.round(23 + Math.sin((i / 6) * Math.PI) * 18), 2, 2);
+    g.fillRect(23, 10, 2, 15); g.fillRect(23, 23, 11, 2);
+  }));
+}
