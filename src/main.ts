@@ -1,10 +1,9 @@
 import './style.css';
 import type { GuestId } from './art/figures';
 import { createCafe, times, type TimeId } from './scene/cafe';
-import { rooms, type RoomId } from './scene/rooms';
 import { guests } from './data/guests';
 
-const state: { time: TimeId; guest: GuestId; node: string; room: RoomId } = { time: 'evening', guest: 'yuno', node: 'start', room: 'p1' };
+const state: { time: TimeId; guest: GuestId; node: string } = { time: 'evening', guest: 'yuno', node: 'start' };
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -12,7 +11,6 @@ app.innerHTML = `
     <canvas role="img"></canvas>
     <button type="button" class="toggle" aria-expanded="false">見本</button>
     <div class="panel" hidden>
-      <div class="switch plans" role="group" aria-label="店内の候補"></div>
       <div class="switch times" role="group" aria-label="時間帯"></div>
       <div class="switch tabs" role="group" aria-label="客"></div>
     </div>
@@ -45,7 +43,6 @@ function render(): void {
   const guest = guests[state.guest];
   const node = guest.nodes[state.node];
   cafe?.setTime(state.time);
-  cafe?.setRoom(state.room);
   cafe?.setGuest(state.guest, node.expr);
   canvas.setAttribute('aria-label', `カフェの店内、${times[state.time].label}。カウンターの向こうに${guest.name}がいる`);
 
@@ -56,8 +53,6 @@ function render(): void {
 
   $('.times').replaceChildren(...(Object.keys(times) as TimeId[]).map((id) =>
     button(times[id].label, id === state.time, () => { state.time = id; render(); })));
-  $('.plans').replaceChildren(
-    ...(Object.keys(rooms) as RoomId[]).map((id) => button(rooms[id].label, id === state.room, () => { state.room = id; render(); })));
   $('.tabs').replaceChildren(...(Object.keys(guests) as GuestId[]).map((id) =>
     button(guests[id].name, id === state.guest, () => { state.guest = id; state.node = 'start'; render(); })));
   $('.choices').replaceChildren(...node.choices.map(([label, next]) =>

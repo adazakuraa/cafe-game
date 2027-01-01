@@ -14,7 +14,7 @@ const blur = {
     uniform sampler2D color, depth; uniform vec2 texel; uniform float near, far, focus; varying vec2 vUv;
     float dist(vec2 uv){ float z = texture2D(depth, uv).x * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
     float radius(float d){
-      float r = d < focus ? smoothstep(0.7, 2.2, focus - d) : smoothstep(1.1, 4.5, d - focus) * 0.7;
+      float r = d < focus ? smoothstep(0.7, 2.2, focus - d) : smoothstep(1.1, 4.5, d - focus) * 0.25;
       return r * 7.0;
     }
     void main(){
@@ -49,7 +49,7 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1) });
   const composer = new EffectComposer(renderer);
   const blurPass = new ShaderPass(blur, 'unused');
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.45, 0.5, 0.82);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.4, 0.5, 0.94);
   const finishPass = new ShaderPass(finish);
   composer.addPass(blurPass);
   composer.addPass(bloom);

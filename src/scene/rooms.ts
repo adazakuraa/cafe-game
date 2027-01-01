@@ -1,17 +1,8 @@
-// 店の奥の壁の候補。単位はおよそメートル。建具は実際にありうる寸法と作りにする。
-// 窓=時刻と天気 / 時計=時刻 / 本と天球儀・星図=話の糸口 / 壁の灯り=照明
+// 店の奥の壁。単位はおよそメートル。建具は実際にありうる寸法と作りにする。
+// 窓=時刻と天気 / 時計=時刻 / 本と天球儀・星図=話の糸口 
 import * as THREE from 'three';
 import { clockFace, globeMap, transom, wallpaper } from './textures';
 import type { Kit } from './kit';
-
-export type RoomId = 'p1' | 'p2' | 'p3' | 'p4' | 'p5';
-export const rooms: Record<RoomId, { label: string }> = {
-  p1: { label: '1 中央窓' },
-  p2: { label: '2 左が本棚' },
-  p3: { label: '3 右が本棚' },
-  p4: { label: '4 本棚に窓' },
-  p5: { label: '5 横長窓' },
-};
 
 export type Room = { group: THREE.Group; hour: THREE.Object3D; minute: THREE.Object3D };
 
@@ -54,10 +45,9 @@ function frame(kit: Kit, group: THREE.Group, o: Opening, panes: number): void {
   kit.add(glass, x, top - 0.15, WALL - 0.01, group);
 }
 
-function window_(kit: Kit, group: THREE.Group, o: Opening, panes: number, curtains = true): void {
+function window_(kit: Kit, group: THREE.Group, o: Opening, panes: number): void {
   frame(kit, group, o, panes);
   kit.add(kit.box(o.width + 0.22, 0.06, 0.2, kit.topWood), o.x, o.bottom - 0.05, WALL + 0.09, group);
-  if (!curtains) return;
   const cloth = kit.mat(0x8c3a30, { roughness: 1, side: THREE.DoubleSide });
   const height = o.top - o.bottom;
   kit.add(kit.cylinder(0.014, 0.014, o.width + 0.4, kit.brass), o.x, o.top + 0.1, WALL + 0.13, group).rotation.z = Math.PI / 2;
@@ -84,17 +74,6 @@ function clock(kit: Kit, group: THREE.Group, x: number, y: number) {
     return pivot;
   };
   return { hour: hand(0.09, 0.023), minute: hand(0.145, 0.014) };
-}
-
-/** 壁の灯り */
-function sconce(kit: Kit, group: THREE.Group, x: number, y: number): void {
-  kit.add(kit.box(0.09, 0.16, 0.03, kit.brass), x, y - 0.06, WALL + 0.02, group);
-  kit.add(kit.box(0.025, 0.025, 0.14, kit.brass), x, y - 0.06, WALL + 0.09, group);
-  kit.add(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.095, 0.13, 20, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0xf2d9a0, emissive: 0xffb45c, emissiveIntensity: 0.55, side: THREE.DoubleSide })), x, y + 0.03, WALL + 0.16, group);
-  const light = new THREE.PointLight(0xffb060, 0.7, 2, 1.8);
-  light.position.set(x, y, WALL + 0.35);
-  group.add(light);
 }
 
 /** 本を立てて並べる。同じ色の続き物をまとめ、高さと奥行きをそろえる。 */
@@ -135,58 +114,14 @@ function globe(kit: Kit, group: THREE.Group, x: number, y: number): void {
   kit.add(new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.012, 8, 40), kit.brass), x, y + 0.25, z, group).rotation.x = Math.PI / 2;
 }
 
-// どの案も窓は1つ。横は中央から ±1.4 が、どの端末でも必ず見える。
-export function buildRoom(kit: Kit, id: RoomId): Room {
+// 中央の大窓を、腰より高い本棚ではさむ。横は中央から ±1.4 が、どの端末でも必ず見える。
+export function buildRoom(kit: Kit): Room {
   const group = new THREE.Group();
-  let hands: { hour: THREE.Object3D; minute: THREE.Object3D };
-  const open = (x: number, width: number, bottom = 1.12, top = 2.8): Opening => ({ x, width, bottom, top });
-
-  if (id === 'p1') {
-    // 中央の大窓を、腰より高い本棚ではさむ
-    const main = open(0, 1.5);
-    wall(kit, group, [main]);
-    window_(kit, group, main, 3);
-    bookcase(kit, group, -2.4, -0.98, 1.92, 1);
-    bookcase(kit, group, 0.98, 2.4, 1.92, 4);
-    globe(kit, group, -1.14, 1.95);
-    hands = clock(kit, group, 1.14, 2.5);
-    sconce(kit, group, -1.14, 2.72);
-  } else if (id === 'p2') {
-    // 左は背の高い本棚、右に窓
-    const main = open(0.78, 0.84);
-    wall(kit, group, [main]);
-    window_(kit, group, main, 2);
-    bookcase(kit, group, -2.4, 0.2, 2.36, 2);
-    globe(kit, group, -1.05, 2.39);
-    hands = clock(kit, group, -0.32, 2.88);
-    sconce(kit, group, 0.16, 2.74);
-  } else if (id === 'p3') {
-    // 左に大きめの窓、右は背の高い本棚
-    const main = open(-0.68, 1.22);
-    wall(kit, group, [main]);
-    window_(kit, group, main, 3);
-    bookcase(kit, group, 0.2, 2.4, 2.36, 6);
-    globe(kit, group, 1.04, 2.39);
-    hands = clock(kit, group, 0.36, 2.92);
-    sconce(kit, group, -1.24, 3.08);
-  } else if (id === 'p4') {
-    // 壁一面の本棚の中に、窓を1つはめ込む
-    const main = open(0, 1.04);
-    wall(kit, group, [main]);
-    window_(kit, group, main, 2, false);
-    bookcase(kit, group, -2.4, -0.66, 2.8, 3);
-    bookcase(kit, group, 0.66, 2.4, 2.8, 5);
-    globe(kit, group, -0.96, 2.83);
-    hands = clock(kit, group, 0.92, 3.08);
-  } else {
-    // 横長の窓の下に、低い本棚を通す
-    const main = open(0, 2.2, 1.54, 2.82);
-    wall(kit, group, [main]);
-    window_(kit, group, main, 4);
-    bookcase(kit, group, -2.4, 2.4, 1.36, 2);
-    globe(kit, group, -1.04, 1.39);
-    hands = clock(kit, group, 0.94, 3.12);
-    sconce(kit, group, -1.32, 2.5);
-  }
-  return { group, ...hands };
+  const main: Opening = { x: 0, width: 1.5, bottom: 1.12, top: 2.8 };
+  wall(kit, group, [main]);
+  window_(kit, group, main, 3);
+  bookcase(kit, group, -2.4, -0.98, 1.92, 1);
+  bookcase(kit, group, 0.98, 2.4, 1.92, 4);
+  globe(kit, group, -1.14, 1.95);
+  return { group, ...clock(kit, group, 1.14, 2.5) };
 }
