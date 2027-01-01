@@ -64,67 +64,80 @@ export function createCafe(canvas: HTMLCanvasElement) {
   const rain = new THREE.LineSegments(rainGeometry, new THREE.LineBasicMaterial({ color: 0xa9c6ee, transparent: true, opacity: 0.5 }));
   scene.add(rain);
 
-  // カウンター。手前は店員の側なので、作業用の棚が見える。
-  const inside = mat(0x2c1a12);
-  add(box(4.6, 0.96, 0.04, darkWood), 0, 0.48, -0.5);
-  add(box(4.6, 0.04, 0.55, topWood), 0, 0.62, -0.22);
-  add(box(4.6, 0.34, 0.02, inside), 0, 0.81, -0.46);
-  add(box(4.7, 0.06, 0.74, topWood), 0, 1.0, -0.27);
-  for (const x of [-1.2, -0.43, 0.43, 1.2]) add(box(0.035, 0.34, 0.52, darkWood), x, 0.81, -0.22);
-  add(box(4.6, 0.56, 0.03, darkWood), 0, 0.32, 0.04);
-  // 中央の棚: 次の一杯のためのカップと受け皿
-  for (const x of [-0.29, -0.13, 0.03]) {
-    add(cylinder(0.04, 0.054, 0.09, porcelain), x, 0.687, 0);
-    add(new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.008, 8, 16), porcelain), x + 0.062, 0.69, 0);
+  // 二段のカウンター。奥の高い甲板が客の席、手前の低い台が店員の作業台(docs/design-cafe.md)。
+  const steel = mat(0xb9bdb8, { metalness: 0.45, roughness: 0.38 });
+  const darkSteel = mat(0x55595a, { metalness: 0.5, roughness: 0.45 });
+  const black = mat(0x1c1a19, { metalness: 0.4, roughness: 0.5 });
+  const LEDGE = 1.03; // 客席側の甲板
+  const WORK = 0.72; // 作業台
+  add(box(4.7, 0.06, 0.34, topWood), 0, LEDGE - 0.03, -0.54);
+  add(box(4.6, LEDGE - 0.06, 0.05, darkWood), 0, (LEDGE - 0.06) / 2, -0.44); // 手元を隠す立ち上がり
+  add(box(4.6, 0.04, 0.58, steel), 0, WORK - 0.02, -0.13);
+  add(box(4.6, 0.025, 0.02, darkSteel), 0, WORK - 0.03, 0.17);
+  // 台下冷蔵庫
+  add(box(4.6, WORK - 0.05, 0.5, darkSteel), 0, (WORK - 0.05) / 2, -0.15);
+  for (const x of [-0.9, -0.3, 0.3, 0.9]) {
+    add(box(0.57, 0.6, 0.02, steel), x, 0.34, 0.11);
+    add(box(0.24, 0.028, 0.035, black), x, 0.6, 0.135);
   }
-  for (let i = 0; i < 4; i++) add(cylinder(0.07, 0.06, 0.018, porcelain), 0.24, 0.652 + i * 0.022, 0);
-  // 左の棚: 珈琲豆の缶と茶葉の缶
-  for (const [x, body] of [[-0.74, 0x7a2f28], [-0.57, 0x2f5a4a]]) {
-    add(cylinder(0.068, 0.068, 0.17, mat(body, { roughness: 0.4 })), x, 0.725, -0.04);
-    add(cylinder(0.072, 0.072, 0.03, brass), x, 0.825, -0.04);
-    add(box(0.07, 0.05, 0.005, porcelain), x, 0.73, 0.03);
-  }
-  // 右の棚: 畳んだ布巾
-  add(box(0.22, 0.05, 0.2, mat(0xd9cdb0)), 0.66, 0.665, 0);
-  add(box(0.22, 0.01, 0.202, mat(0x9c3b32)), 0.66, 0.668, 0);
 
-  // 湯沸かし(淹れるお湯)
-  const kettle = add(new THREE.Group(), -0.75, 1.03, -0.24);
-  add(box(0.2, 0.035, 0.17, mat(0x2a2220, { metalness: 0.5 })), 0, 0.018, 0, kettle);
-  add(cylinder(0.065, 0.085, 0.13, brass), 0, 0.1, 0, kettle);
-  add(cylinder(0.02, 0.05, 0.025, brass), 0, 0.177, 0, kettle);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), darkWood), 0, 0.2, 0, kettle);
-  add(box(0.13, 0.018, 0.018, brass), 0.11, 0.12, 0, kettle).rotation.z = 0.55;
-  add(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.011, 8, 20, Math.PI), darkWood), 0, 0.17, 0, kettle);
+  const on = (x: number, z: number) => add(new THREE.Group(), x, WORK, z);
 
-  // サイフォン(注文の一杯を淹れる道具)
-  const siphon = add(new THREE.Group(), -0.48, 1.03, -0.2);
-  add(box(0.26, 0.035, 0.18, darkWood), -0.03, 0.018, 0, siphon);
-  add(box(0.025, 0.42, 0.025, brass), -0.13, 0.24, 0, siphon);
-  add(box(0.13, 0.022, 0.022, brass), -0.07, 0.27, 0, siphon);
-  add(cylinder(0.035, 0.045, 0.045, brass), 0, 0.055, 0, siphon);
-  add(new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.045, 10), new THREE.MeshBasicMaterial({ color: 0xffb84a })), 0, 0.1, 0, siphon);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.095, 24, 16), glass), 0, 0.18, 0, siphon);
-  add(cylinder(0.07, 0.07, 0.07, mat(0x7a3c1a, { roughness: 0.2 })), 0, 0.15, 0, siphon);
-  add(cylinder(0.08, 0.045, 0.16, glass), 0, 0.37, 0, siphon);
-  for (const [r, y] of [[0.046, 0.275], [0.08, 0.45]]) add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.008, 8, 24), brass), 0, y, 0, siphon).rotation.x = Math.PI / 2;
-  // 手挽きミル(豆を挽く)
-  const mill = add(new THREE.Group(), -0.25, 1.03, -0.24);
-  add(box(0.15, 0.13, 0.15, darkWood), 0, 0.065, 0, mill);
-  add(cylinder(0.055, 0.07, 0.05, brass), 0, 0.155, 0, mill);
-  add(box(0.13, 0.014, 0.014, brass), 0.05, 0.2, 0, mill);
-  add(cylinder(0.018, 0.018, 0.035, darkWood), 0.115, 0.215, 0, mill);
-  // 手帖(聞いた話を書き留める)
-  const note = add(new THREE.Group(), 0.5, 1.032, -0.03);
-  note.rotation.y = -0.25;
-  add(box(0.34, 0.016, 0.22, mat(0x6e2f2a)), 0, 0.008, 0, note);
-  for (const side of [-1, 1]) {
-    add(box(0.15, 0.012, 0.2, mat(0xe9dfc4)), side * 0.078, 0.021, 0, note);
-    for (let i = 0; i < 5; i++) add(box(0.11, 0.002, 0.006, mat(0x8a7a66)), side * 0.078, 0.028, -0.065 + i * 0.032, note);
+  // 流し台と蛇口、洗ったカップの水切り
+  const sink = on(-0.66, -0.08);
+  add(box(0.34, 0.004, 0.32, black), 0, 0.002, 0, sink);
+  for (const dz of [-0.165, 0.165]) add(box(0.37, 0.018, 0.018, steel), 0, 0.009, dz, sink);
+  for (const dx of [-0.176, 0.176]) add(box(0.018, 0.018, 0.35, steel), dx, 0.009, 0, sink);
+  add(cylinder(0.018, 0.022, 0.24, brass), -0.1, 0.12, -0.19, sink);
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 8, 20, Math.PI), brass), -0.035, 0.24, -0.19, sink);
+  const rack = on(-0.37, -0.12);
+  add(box(0.17, 0.012, 0.24, darkSteel), 0, 0.006, 0, rack);
+  for (const [dx, dz] of [[-0.025, -0.05], [0.025, 0.06]]) {
+    add(cylinder(0.035, 0.048, 0.08, porcelain), dx, 0.052, dz, rack);
+    add(new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.007, 8, 16), porcelain), dx + 0.052, 0.052, dz, rack);
   }
-  add(box(0.012, 0.012, 0.2, brass), 0.19, 0.02, 0.01, note).rotation.y = 0.3;
+
+  // コンロと湯沸かし
+  const stove = on(-0.1, -0.12);
+  add(box(0.28, 0.05, 0.26, black), 0, 0.025, 0, stove);
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.01, 8, 24), darkSteel), 0, 0.056, 0, stove).rotation.x = Math.PI / 2;
+  add(cylinder(0.018, 0.018, 0.02, brass), 0.08, 0.025, 0.14, stove).rotation.x = Math.PI / 2;
+  add(cylinder(0.065, 0.085, 0.12, brass), 0, 0.125, 0, stove);
+  add(cylinder(0.02, 0.05, 0.022, brass), 0, 0.196, 0, stove);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), black), 0, 0.216, 0, stove);
+  add(box(0.13, 0.017, 0.017, brass), 0.108, 0.145, 0, stove).rotation.z = 0.55;
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.011, 8, 20, Math.PI), black), 0, 0.19, 0, stove);
+
+  // サイフォン(下はアルコールランプ)
+  const siphon = on(0.25, -0.1);
+  add(box(0.2, 0.03, 0.15, darkWood), -0.02, 0.015, 0, siphon);
+  add(box(0.022, 0.4, 0.022, brass), -0.11, 0.22, 0, siphon);
+  add(box(0.11, 0.02, 0.02, brass), -0.06, 0.25, 0, siphon);
+  add(cylinder(0.032, 0.04, 0.04, brass), 0, 0.05, 0, siphon);
+  add(new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.042, 10), new THREE.MeshBasicMaterial({ color: 0xffb84a })), 0, 0.092, 0, siphon);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.085, 24, 16), glass), 0, 0.17, 0, siphon);
+  add(cylinder(0.062, 0.062, 0.062, mat(0x7a3c1a, { roughness: 0.2 })), 0, 0.142, 0, siphon);
+  add(cylinder(0.072, 0.04, 0.15, glass), 0, 0.34, 0, siphon);
+  for (const [r, y] of [[0.041, 0.255], [0.072, 0.415]]) add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.007, 8, 24), brass), 0, y, 0, siphon).rotation.x = Math.PI / 2;
+
+  // 電動ミルと珈琲豆の缶
+  const grinder = on(0.5, -0.14);
+  const red = mat(0x8c3229, { roughness: 0.35 });
+  add(box(0.13, 0.19, 0.16, red), 0, 0.095, 0, grinder);
+  add(cylinder(0.062, 0.036, 0.09, glass), 0, 0.235, 0, grinder);
+  add(cylinder(0.038, 0.03, 0.05, mat(0x3a2010)), 0, 0.215, 0, grinder);
+  add(cylinder(0.065, 0.065, 0.016, black), 0, 0.29, 0, grinder);
+  add(box(0.05, 0.05, 0.03, black), 0, 0.09, 0.09, grinder);
+  const can = on(0.68, -0.1);
+  add(cylinder(0.058, 0.058, 0.15, mat(0x2f5a4a, { roughness: 0.4 })), 0, 0.075, 0, can);
+  add(cylinder(0.062, 0.062, 0.025, brass), 0, 0.16, 0, can);
+  add(box(0.06, 0.045, 0.004, porcelain), 0, 0.08, 0.058, can);
+  // 布巾
+  add(box(0.18, 0.025, 0.14, mat(0xd9cdb0)), 0.62, WORK + 0.012, 0.09);
+  add(box(0.18, 0.008, 0.142, mat(0x9c3b32)), 0.62, WORK + 0.014, 0.09);
+
   // 客に出した一杯
-  const cup = add(new THREE.Group(), 0.24, 1.03, -0.42);
+  const cup = add(new THREE.Group(), -0.02, LEDGE, -0.52);
   add(cylinder(0.11, 0.095, 0.014, porcelain), 0, 0.007, 0, cup);
   add(cylinder(0.065, 0.048, 0.09, porcelain), 0, 0.06, 0, cup);
   const drink = mat(0x5e2c12, { roughness: 0.15 });
@@ -153,7 +166,7 @@ export function createCafe(canvas: HTMLCanvasElement) {
   guestCanvas.width = 96; guestCanvas.height = 128;
   const guest = plane(guestCanvas, guestTexture('yuno', 'normal'));
   const guestY = 1.03 + (64 - 104) * -PX;
-  add(guest, 0.06, guestY, -0.76);
+  add(guest, 0.06, guestY, -0.8);
   guest.receiveShadow = false;
 
   // 吊り灯り(夜の手元を照らす)
@@ -222,8 +235,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
     const t = still.matches ? 0 : ms / 1000;
     // 視点をわずかに動かすと、手前と奥がずれて奥行きが出る
     eye.lerp(still.matches ? eye.set(0, 0) : pointer, 0.05);
-    camera.position.set(eye.x * 0.14 + Math.sin(t * 0.23) * 0.05, 2.16 - eye.y * 0.1 + Math.sin(t * 0.31) * 0.015, 3.65);
-    camera.lookAt(0, 1.72, -0.9);
+    camera.position.set(eye.x * 0.14 + Math.sin(t * 0.23) * 0.05, 2.38 - eye.y * 0.1 + Math.sin(t * 0.31) * 0.015, 3.65);
+    camera.lookAt(0, 1.7, -0.9);
     guest.position.y = guestY + (Math.sin(t * 1.4) > 0.6 ? -PX : 0);
     rain.position.y = -((t * 2.2) % 0.5);
     steam.forEach((s, i) => {
