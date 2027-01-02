@@ -13,7 +13,7 @@ const dome = (r, m, k) => { const d = mesh(new THREE.SphereGeometry(r, 40, 16, 0
 const dots = (base, cols, n, size, S = 256) => tex(S, S, (g) => { g.fillStyle = base; g.fillRect(0, 0, S, S); for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.arc(Math.random() * S, Math.random() * S, Math.random() * size + 0.8, 0, 7); g.fill(); } });
 const X = MUG.x, Z = MUG.z, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, A = new THREE.Vector3(), B = new THREE.Vector3();
 const at = (x, y, z) => project(X + x, y, Z + z), view = (x, y, z, d, p) => [[X + x, y, Z + z], d, p];
-Object.assign(VIEWS, { tmix: view(130, 22, 2, 430, 50), sand: view(40, 36, 2, 400, 42), tpour: view(-14, 32, 20, 300, 44), tamp: view(112, 24, 22, 290, 38), pull: view(0, 68, 0, 410, 20), drizzle: view(-44, 34, 30, 250, 52) });
+Object.assign(VIEWS, { tmix: view(130, 22, 2, 430, 50), sand: view(40, 36, 2, 400, 42), tpour: view(-14, 32, 20, 300, 44), tamp: view(112, 24, 22, 290, 38), pull: view(0, 68, 0, 410, 20), drizzle: view(-40, 34, 30, 260, 82) });
 const rig = () => { const g = group(); g.position.set(X, 0, Z); g.visible = false; root.add(g); return g; };
 /* 3段階の出来の平均 → 点 */
 const score = (ms) => Math.round((ms.reduce((a, m) => a + [0.25, 0.68, 1][m], 0) / ms.length) * 100);
@@ -88,7 +88,7 @@ export function makeRigs(h) {
           for (let i = 0; i < 3; i++) txt(i < q.lifts.length ? ['△', '○', '◎'][q.lifts[i]] : '・', 20 + i * 15, 24, '#ffe27a', 13);
           if (q.held && q.rise >= GOLD) txt(RIG.turk.now, 96, 40, '#ffe27a', 15); else if (!q.held && q.lifts.length < 3) txt(RIG.turk.hold, 88, 206 + bob(), '#fff1b0', 12);
         }
-        if (s === 'tpour') { bar(40, 212, 112, q.froth, q.froth > 0.75 ? '#e0b070' : '#d0603f'); txt(RIG.turk.left, 96, 206, '#efe4c8', 9); const p = at(CUP.x - 24, 26, CUP.z); if (!q.done) txt(`${Math.round(Math.min(1, q.cup / 0.9) * 100)}%`, Math.max(40, p.x - 4), p.y, q.cup > 0.78 && q.cup < 1.02 ? '#ffe27a' : '#efe4c8', 11, 'right'); if (!q.cup && !h.ptr()) txt(RIG.turk.tip, 96, 30 + bob(), '#fff1b0', 12); }
+        if (s === 'tpour') { bar(40, 212, 112, q.froth, q.froth > 0.75 ? '#e0b070' : '#d0603f'); txt(RIG.turk.left, 96, 206, '#efe4c8', 9); if (!q.done && q.cup > 0.79 && q.cup < 1.01) txt(RIG.turk.enough, 96, 40, '#ffe27a', 15); if (!q.cup && !h.ptr()) txt(RIG.turk.tip, 96, 30 + bob(), '#fff1b0', 12); }
       },
       flow() { const q = k(), s = G().step; return s === 'tmix' ? { hot: q.act?.kind === 'water' && q.act.t > 0.3 && q.act.t < 0.9 ? 0.7 : 0, potFill: q.water } : s === 'sand' ? { boil: q.depth > 0 ? 0.15 + q.rise * 0.7 : q.rise * 0.3, sand: q.held ? 2 : 0 } : { cup: q.flow * 0.7, cupFill: 0.5 + q.cup * 0.5 }; },
       render(dt, t) {
