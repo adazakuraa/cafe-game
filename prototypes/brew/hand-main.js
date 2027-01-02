@@ -1,15 +1,9 @@
-import { VW, VH, MILL, PRESS, MUG, CLUMPS, JARS, project, pick, moveCamera, render, tiltPose, setGuest, events } from './hand-scene.js';
+import { VW, VH, MILL, PRESS, MUG, CLUMPS, JARS, project, pick, moveCamera, render, tiltPose, setGuest, events, extras, AFTER, CREAM } from './hand-scene.js';
 import { wake, hit, bubble, crack, bean, flow, sndState } from './sound.js';
 import { drawGuest } from './guests.js';
+import { MENUS, ORDERS, WHO, FIN_SAY, HINT_FIN } from './menus.js';
 
-/* ── 文章と注文。正解は bean 0浅 1中 2深 / grind 0粗 1中 2細 / temp 0熱 1中 2ぬるい / time 0短 1中 2長 ── */
-const ORDERS = [
-  { id: 'bald', who: 'バルド', o: '雨の日みたいに、重くて苦いのを。', bean: 2, grind: 2, temp: 0, time: 2 },
-  { id: 'theo', who: 'テオ', o: '目の覚める、酸味のあるやつを。軽めで。', bean: 0, grind: 0, temp: 2, time: 0 },
-  { id: 'yuno', who: 'ユノ', o: 'どこにも寄らない、真ん中の一杯を。', bean: 1, grind: 1, temp: 1, time: 1 },
-  { id: 'bald', who: 'バルド', o: '苦いのは要るが、重いのは困る。', bean: 2, grind: 0, temp: 0, time: 0 },
-  { id: 'theo', who: 'テオ', o: '果物みたいな酸味を、重たく濃く。', bean: 0, grind: 2, temp: 2, time: 2 },
-];
+/* ── 共通の文章 ── */
 const NAMES = { bean: ['浅煎り', '中煎り', '深煎り'], grind: ['粗め', '中くらい', '細かめ'], temp: ['熱め', 'ふつう', 'ぬるめ'], time: ['短め', 'ふつう', '長め'] };
 const LABEL = { bean: '豆', grind: '挽き目', temp: '湯の熱さ', time: '時間' };
 const HINT = {
@@ -44,21 +38,30 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const third = (v) => (v < 0.34 ? 0 : v < 0.67 ? 1 : 2);
 let oi = 0, G, pops = [], puffs = [], shake = 0, stop = 0, best = {}, faceTimer = 0, ptr = null;
 try { best = JSON.parse(localStorage.getItem('hand') || '{}'); } catch { /* 記録なしで続ける */ }
-const order = () => ORDERS[oi];
+const order = () => ORDERS[oi], menu = () => MENUS[order().menu];
+/* クリームで覆えたかを見る点 */
+const DOTS = Array.from({ length: 48 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 48) * 18; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
 function face(expr, hold = 0) { const f = $('face').getContext('2d'); f.clearRect(0, 0, 48, 48); f.drawImage(drawGuest(order().id, expr), 24, 8, 48, 48, 0, 0, 48, 48); faceTimer = hold; }
 function start() {
-  G = { step: 'bean', time: 0, hover: -1, bean: null, beanT: 0, grind: 1, angle: 0.6, aim: 0.6, crank: 0, ground: 0, rot: 0, rotT: 0, turns: 0, nice: 0, hotTurns: 0, temp: 1, tempAt: null, pouring: false, px: null, pz: 0, water: 0, idle: 0, steep: 0, timeAt: null, lid: 0, plunge: 0, v: 0, pot: null, tilt: 0, tiltT: 0, flow: 0, mug: 0, marks: {} };
+  G = { step: 'bean', time: 0, hover: -1, bean: null, beanT: 0, grind: 1, angle: 0.6, aim: 0.6, crank: 0, ground: 0, rot: 0, rotT: 0, turns: 0, nice: 0, hotTurns: 0, temp: 1, tempAt: null, pouring: false, px: null, pz: 0, water: 0, idle: 0, steep: 0, timeAt: null, lid: 0, plunge: 0, v: 0, pot: null, tilt: 0, tiltT: 0, flow: 0, mug: 0, marks: {}, menu: order().menu, line: menu().line, milk: 0, mTilt: 0, mTiltT: 0, mFlow: 0, lean: 0, fx: null, fz: 0, squeeze: false, piped: 0, cover: 0, cold: 0, sa: 0, spin: 0, soak: 0, drip: false, burn: 0, sink: 0, off: 0 };
+  extras.reset(); tabs();
   for (const c of CLUMPS) c.wet = 0;
   $('card').hidden = true; pops = []; puffs = [];
-  $('words').innerHTML = `<small>${order().who} ${'★'.repeat(best[oi] || 0)}</small><br>「${order().o}」`;
+  $('words').innerHTML = `<small>${WHO[order().id]}・${menu().name} ${'★'.repeat(best[oi] || 0)}</small><br>「${order().o}」`;
   face('normal'); moveCamera('bean', 0, true); controls();
 }
+function tabs() {
+  const box = $('menus'); box.innerHTML = '';
+  for (const [k, m] of Object.entries(MENUS)) { const b = document.createElement('button'); b.textContent = m.name; b.setAttribute('aria-pressed', k === order().menu); b.onclick = () => { wake(); oi = ORDERS.findIndex((o) => o.menu === k); start(); }; box.append(b); }
+  $('extra').textContent = menu().memo; $('extra').hidden = !menu().memo;
+}
 function controls() {
-  $('hint').textContent = HINT[G.step]; const box = $('controls'); box.innerHTML = '';
+  $('hint').textContent = HINT_FIN[G.step] ?? (G.step === 'serve' && menu().serve ? menu().serve : HINT[G.step]); const box = $('controls'); box.innerHTML = '';
   const add = (label, fn, on) => { const b = document.createElement('button'); b.textContent = label; if (on !== undefined) b.setAttribute('aria-pressed', on); b.onclick = () => { wake(); fn(); }; box.append(b); };
   if (G.step === 'mill' && G.turns < 0.05) NAMES.grind.forEach((n, i) => add(n, () => { G.grind = i; hit('metal', 2300 + i * 260, 0.05); controls(); }, G.grind === i));
   if (G.step === 'press' && G.lid >= 1 && G.timeAt === null) add('押して抽出する', () => { if (G.timeAt !== null) return; G.timeAt = third(G.steep); const ok = G.timeAt === order().time; pop(ok ? 'ちょうどいい' : NAMES.time[G.timeAt], VW / 2, 62, ok ? '#ffe27a' : '#fff1b0', 15); if (ok) { chime(2); buzz(20); } $('controls').innerHTML = ''; });
+  if (G.step === 'flame' && !G.sink) add('沈める', () => { if (G.sink) return; G.sink = 0.01; const k = third(G.burn); G.off = k - 1; G.burnMark = k === 1 ? 2 : 0; hit('metal', 900, 0.05); $('controls').innerHTML = ''; });
   if (G.step === 'end') { add('もう一度', start); add('次の客', () => { oi = (oi + 1) % ORDERS.length; start(); }); }
 }
 function go(step) { G.step = step; G.time = 0; ptr = null; G.pouring = false; controls(); }
@@ -74,16 +77,17 @@ const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: ((e.clien
 const millAngle = (p) => { const w = pick(p.x, p.y, MILL.h); return Math.atan2(w.z - MILL.z, w.x - MILL.x); };
 const potPoint = (p) => { const w = pick(p.x, p.y, 10 + G.water * 56); let dx = w.x - PRESS.x, dz = w.z - PRESS.z; const d = Math.hypot(dx, dz), m = 23; if (d > m) { dx *= m / d; dz *= m / d; } return [dx, dz, d]; };
 cv.addEventListener('pointerdown', (e) => {
-  wake(); cv.setPointerCapture(e.pointerId); const p = pos(e); ptr = { ...p, last: null, y0: p.y };
+  wake(); cv.setPointerCapture(e.pointerId); const p = pos(e); ptr = { ...p, last: null, x0: p.x, y0: p.y };
   if (G.step === 'bean' && G.bean === null) {
     let hit = -1, bd = 34; JARS.forEach((j, i) => { const q = project(j.position.x, 32, j.position.z), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; hit = i; } });
     if (hit >= 0) { G.bean = hit; strike('wood', 260, 0.08); controls(); }
   }
   if (G.step === 'mill') { G.aim = millAngle(p); ptr.last = G.aim; if (G.rot === 0) G.rotT = T; }
+  if (G.step === 'stir') ptr.last = null;
   drag(p);
 });
 cv.addEventListener('pointermove', (e) => { if (ptr) drag(pos(e)); });
-for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ptr = null; G.pouring = false; if (G.step === 'serve') G.tiltT = 0; });
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ptr = null; G.pouring = false; if (G.step === 'serve') G.tiltT = 0; lift(); });
 function drag(p) {
   ptr.x = p.x; ptr.y = p.y;
   if (G.step === 'mill' && ptr.last !== null && G.ground < 1) {
@@ -96,7 +100,18 @@ function drag(p) {
     if (G.ground >= 1) { mark('mill', G.nice >= 2 && !G.hotTurns ? 2 : G.nice >= 1 ? 1 : 0, '挽き'); G.time = 0; }
   }
   if (G.step === 'pour') { const [dx, dz, d] = potPoint(p); G.px = PRESS.x + dx; G.pz = PRESS.z + dz; if (!G.pouring && d < 46 && G.time > 0.5 && !G.done) { G.pouring = true; if (G.tempAt === null) { G.tempAt = 2 - third(G.temp); } } }
-  if (G.step === 'serve' && !G.done) { const d = Math.max(0, p.y - ptr.y0); G.tiltT = d < 14 ? (d / 14) * 0.62 : Math.min(1.45, 0.62 + ((d - 14) / 90) * 0.83); }
+  if (G.step === 'serve' && !G.done) { const d = Math.max(0, p.y - ptr.y0); G.tiltT = d < 14 ? (d / 14) * 0.62 : Math.min(1.45, 0.62 + ((d - 14) / 90) * 0.83); if (G.menu === 'aulait') G.lean = clamp((p.x - ptr.x0) / 42, -1, 1); }
+  if (G.step === 'cream' && !G.done) { const w = pick(p.x, p.y, 4 + G.mug * MUG.h + 4); let dx = w.x - MUG.x, dz = w.z - MUG.z; const d = Math.hypot(dx, dz), m = 17.5; if (d > m) { dx *= m / d; dz *= m / d; } G.fx = dx; G.fz = dz; G.squeeze = d < 40; }
+  if (G.step === 'stir' && !G.done) { const w = pick(p.x, p.y, 50), a = Math.atan2(w.z - MUG.z, w.x - MUG.x); if (ptr.last !== null) { let d = a - ptr.last; d = Math.atan2(Math.sin(d), Math.cos(d)); G.swirl = (G.swirl || 0) + d; G.cold = clamp(G.cold + (Math.abs(d) / 6.283) * 0.13); if (Math.random() < Math.abs(d) * 0.9) hit('glass', 2500 + Math.random() * 1700, 0.012 + Math.random() * 0.02); } ptr.last = a; G.sa = a; }
+  if (G.step === 'brandy' && !G.done && G.time > 0.4) G.drip = true;
+}
+/* 指をはなしたときに、仕上げの出来を決める */
+function lift() {
+  G.squeeze = false; G.drip = false; if (G.done) return;
+  const seal = (n, off, label) => { G.off = off; G.done = true; G.idle = 0; mark('fin', n, label); };
+  if (G.step === 'cream') { if (G.cover < 0.8 && G.piped < 150) return; if (G.cover < 0.8) { seal(0, -1, 'すき間あり'); return; } seal(G.cover >= 0.95 && G.piped <= 110 ? 2 : G.piped < 140 ? 1 : 0, G.piped > 110 ? 1 : -1, G.piped > 110 ? '盛りすぎ' : 'クリーム'); }
+  if (G.step === 'stir') { if (G.cold < 0.25) { if (G.cold > 0.02) pop('まだぬるい', VW / 2, 60); return; } const k = third(G.cold); seal(k === 1 ? 2 : 1 - (G.cold > 0.85 ? 1 : 0), k - 1, k === 1 ? 'キンキン' : k ? '溶けすぎ' : 'ややぬるい'); }
+  if (G.step === 'brandy') { if (G.soak < 0.2) return; const k = third(G.soak); G.soakMark = k === 1 ? 2 : 1; pop(['少なめ', 'しみた', 'あふれた'][k], VW / 2, 62, k === 1 ? '#ffe27a' : '#fff1b0', 15); if (k === 1) chime(2); G.done = true; G.idle = 0; }
 }
 
 /* ── 進行 ── */
@@ -120,28 +135,44 @@ function update(dt) {
   /* 傾きは指のまま。口を越えた分だけ流れ、指をはなすと起きて止まる */
   if (G.step === 'serve') {
     if (G.done || G.mug > 1.02) G.tiltT = 0;
-    G.tilt += (G.tiltT - G.tilt) * Math.min(1, dt * (G.tiltT < G.tilt ? 10 : 12)); G.flow = G.tilt > 0.5 ? clamp(tiltPose(G.tilt, G.pot).over / 7) : 0;
-    if (G.flow > 0.02) { G.idle = 0; G.mug += G.flow * dt * 0.42; G.pot -= G.flow * dt * 12.2; if (every('svs', 0.15)) steam(MUG.x, 56, MUG.z); }
-    else if (G.mug > 0) {
-      G.idle += dt; if (G.mug < 0.55 && !ptr && every('more', 2)) pop('もう少し', VW / 2, 60);
-      if (!G.done && G.mug >= 0.55 && !ptr && G.idle > 0.35) { G.done = true; G.idle = 0; const e = Math.abs(G.mug - MUG.line); mark('serve', e < 0.045 ? 2 : e < 0.11 ? 1 : 0, e < 0.045 ? 'ぴたり' : G.mug > MUG.line ? '多め' : '少なめ'); }
-      if (G.done && G.idle > 1) { hit('china', 1350, 0.07); hit('wood', 210, 0.14); finish(); }
+    const two = G.menu === 'aulait', want = two && G.tiltT > 0 ? Math.max(0, G.tiltT - 0.2 * Math.max(0, -G.lean)) : G.tiltT; if (!ptr) G.lean = 0;
+    if (two) { const mt = G.tiltT > 0 ? Math.max(0, G.tiltT - 0.2 * Math.max(0, G.lean)) : 0; G.mTilt += (mt - G.mTilt) * Math.min(1, dt * (mt < G.mTilt ? 10 : 12)); G.mFlow = clamp((G.mTilt - 0.85 - G.milk * 0.2) / 0.155); if (G.mFlow > 0.02) { const a = G.mFlow * dt * 0.24; G.milk += a; G.mug += a; G.idle = 0; } }
+    G.tilt += (want - G.tilt) * Math.min(1, dt * (want < G.tilt ? 10 : 12)); G.flow = G.tilt > 0.5 ? clamp(tiltPose(G.tilt, G.pot).over / 7) : 0;
+    if (G.flow > 0.02) { G.idle = 0; const a = G.flow * dt * (two ? 0.24 : 0.42); G.mug += a; G.pot -= a * 29; if (every('svs', 0.15)) steam(MUG.x, 56, MUG.z); }
+    else if (G.mug > 0 && G.mFlow <= 0.02) {
+      G.idle += dt; if (G.mug < G.line - 0.25 && !ptr && every('more', 2)) pop('もう少し', VW / 2, 60);
+      if (!G.done && G.mug >= G.line - 0.25 && !ptr && G.idle > 0.35) { G.done = true; G.idle = 0; const e = Math.abs(G.mug - G.line); mark('serve', e < 0.045 ? 2 : e < 0.11 ? 1 : 0, e < 0.045 ? 'ぴたり' : G.mug > G.line ? '多め' : '少なめ'); }
+      if (G.done && two && G.idle > 0.8 && G.marks.fin === undefined) { const d = G.milk / G.mug - order().milk, e = Math.abs(d); G.off = Math.sign(d); mark('fin', e < 0.07 ? 2 : e < 0.15 ? 1 : 0, e < 0.07 ? '割合ぴたり' : d > 0 ? '牛乳多め' : '牛乳少なめ'); G.idle = 0.4; }
+      else if (G.done && G.idle > (G.menu === 'plain' || two ? 1 : 0.7)) { G.done = false; G.idle = 0; G.tilt = G.mTilt = 0; const next = { wiener: 'cream', ice: 'stir', royal: 'brandy' }[G.menu]; if (next) go(next); else served(); }
     }
   }
-  if (G.step === 'end' && every('est', 0.25)) steam(MUG.x, 56, MUG.z);
+  if (G.step === 'cream') {
+    if (G.squeeze && !G.done) { G.gush = (G.gush || 0) + dt * 30; while (G.gush > 1) { G.gush--; G.piped++; extras.pipe(G.fx, G.fz); } G.cover = DOTS.filter(([x, z]) => extras.creamAt(x, z) > 0.8).length / DOTS.length; if (G.cover >= 0.95 && !G.told) { G.told = true; chime(2); pop('覆えた!', VW / 2, 60, '#ffe27a', 14); } if (G.piped >= 150) lift(); }
+    if (G.done && (G.idle += dt) > 1) served();
+  }
+  if (G.step === 'stir') { const w = (G.swirl || 0) / Math.max(dt, 0.004); G.swirl = 0; G.spin += (w - G.spin) * Math.min(1, dt * 3); if (G.done && (G.idle += dt) > 1) served(); }
+  if (G.step === 'brandy') { if (G.drip) { G.soak = Math.min(1, G.soak + dt * 0.4); if (every('dr', 0.16)) bubble(1300 + Math.random() * 900, 0.02); if (G.soak >= 1) lift(); } if (G.done && (G.idle += dt) > 0.6) { G.done = false; hit('metal', 1900, 0.05); go('flame'); } }
+  if (G.step === 'flame') {
+    if (!G.sink) { if (G.time > 0.5) G.burn = Math.min(1, G.burn + dt * 0.24); }
+    else { const was = G.sink; G.sink += dt * 1.1; if (was < 0.75 && G.sink >= 0.75) { bubble(420, 0.12); bubble(640, 0.08); mark('fin', Math.min(G.soakMark, G.burnMark), ['まだ白い', '飴色', '焦げた'][G.off + 1]); } if (G.sink > 1.9) served(); }
+  }
+  if (G.step === 'end' && G.menu !== 'ice' && every('est', 0.25)) steam(MUG.x, 56, MUG.z);
 }
 function steam(x, y, z) { const q = project(x + Math.random() * 16 - 8, y, z); puffs.push({ x: q.x, y: q.y, vx: Math.random() * 6 - 3, vy: -14, l: 1.3, c: 'steam' }); }
+function served() { hit(G.menu === 'ice' ? 'glass' : 'china', 1350, 0.07); hit('wood', 210, 0.14); finish(); }
 function finish() {
+  pops = [];
   const o = order(), got = { bean: G.bean, grind: G.grind, temp: G.tempAt, time: G.timeAt }, keys = Object.keys(got), m = G.marks;
-  const miss = keys.filter((k) => got[k] !== o[k]), taste = keys.reduce((a, k) => a + Math.max(0, 14 - Math.abs(got[k] - o[k]) * 9), 0), skill = ['mill', 'pour', 'serve'].reduce((a, k) => a + [4, 10, 15][m[k] ?? 0], 0);
+  const miss = keys.filter((k) => got[k] !== o[k]), taste = keys.reduce((a, k) => a + Math.max(0, 14 - Math.abs(got[k] - o[k]) * 9), 0), acts = ['mill', 'pour', 'serve', ...(G.menu === 'plain' ? [] : ['fin'])], skill = acts.reduce((a, k) => a + [0.27, 0.67, 1][m[k] ?? 0] * 45 / acts.length, 0);
   const total = Math.max(0, Math.round(Math.min(100, taste + skill - 1))), stars = total >= 88 ? 3 : total >= 68 ? 2 : total >= 45 ? 1 : 0;
   const body = got.grind - o.grind + got.time - o.time;
-  const key = stars === 3 ? 'good' : got.bean !== o.bean ? 'bean' : body > 0 ? 'strong' : body < 0 ? 'weak' : got.temp < o.temp ? 'hot' : got.temp > o.temp ? 'cold' : m.serve === 0 ? 'fill' : 'ok';
+  const key = stars === 3 ? 'good' : got.bean !== o.bean ? 'bean' : body > 0 ? 'strong' : body < 0 ? 'weak' : got.temp < o.temp ? 'hot' : got.temp > o.temp ? 'cold' : m.fin === 0 || (m.fin === 1 && G.off) ? 'fin' : m.serve === 0 ? 'fill' : 'ok';
   best[oi] = Math.max(best[oi] || 0, stars); try { localStorage.setItem('hand', JSON.stringify(best)); } catch { /* 保存できなくても遊べる */ }
   const expr = stars >= 2 ? 'smile' : key === 'ok' ? 'normal' : 'surprise';
   setGuest(drawGuest(o.id, expr)); face(expr); G.step = 'end'; moveCamera('end', 0, true); controls(); if (stars === 3) chime(4);
-  const row = (a, b) => `<li>${a}<i>${b}</i></li>`, sk = { mill: '挽き', pour: '湯', serve: '注ぎ' };
-  $('card').innerHTML = `<strong>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</strong> ${total}点<br>${o.who}「${SAY[key][o.id]}」<ul>${keys.map((k, i) => row(`${LABEL[k]}:${NAMES[k][got[k]]}`, got[k] === o[k] ? '○' : `→${NAMES[k][o[k]]}`) + (Object.keys(sk)[i] ? row(sk[Object.keys(sk)[i]], ['△', '○', '◎'][m[Object.keys(sk)[i]] ?? 0]) : '')).join('')}</ul>`;
+  const row = (a, b) => `<li>${a}<i>${b}</i></li>`, sk = { mill: '挽き', pour: '湯', serve: '注ぎ', fin: menu().fin }; if (G.menu === 'plain') delete sk.fin;
+  const line = key === 'fin' ? FIN_SAY[o.menu][o.id][G.off > 0 ? 1 : 0] : SAY[key][o.id];
+  $('card').innerHTML = `<strong>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</strong> ${total}点<br>${WHO[o.id]}「${line}」<ul>${keys.map((k, i) => row(`${LABEL[k]}:${NAMES[k][got[k]]}`, got[k] === o[k] ? '○' : `→${NAMES[k][o[k]]}`) + (Object.keys(sk)[i] ? row(sk[Object.keys(sk)[i]], ['△', '○', '◎'][m[Object.keys(sk)[i]] ?? 0]) : '')).join('')}</ul>`;
   $('card').hidden = false;
 }
 
@@ -157,8 +188,8 @@ function dial(x, y, v, names, want, title) {
 function overlay() {
   const s = G.step;
   /* 注ぐ間はマグのまわりだけ明るく残す */
-  G.spot = clamp((G.spot || 0) + (s === 'serve' ? 0.05 : -1));
-  if (G.spot > 0) { const q = project(MUG.x, 34, MUG.z), v = g.createRadialGradient(q.x, q.y, 48, q.x, q.y, 135); v.addColorStop(0, 'rgba(16,8,5,0)'); v.addColorStop(1, `rgba(16,8,5,${0.72 * G.spot})`); g.fillStyle = v; g.fillRect(0, 0, VW, VH); }
+  G.spot = clamp((G.spot || 0) + (s === 'serve' || AFTER.includes(s) ? 0.05 : -1));
+  if (G.spot > 0) { const q = project(MUG.x, 34, MUG.z), v = g.createRadialGradient(q.x, q.y, 48, q.x, q.y, 135); v.addColorStop(0, 'rgba(16,8,5,0)'); v.addColorStop(1, `rgba(16,8,5,${(s === 'flame' ? 0.93 : 0.72) * G.spot})`); g.fillStyle = v; g.fillRect(0, 0, VW, VH); }
   if (s === 'bean' && G.bean === null) JARS.forEach((j, i) => { const q = project(j.position.x, 0, j.position.z + 30); txt(NAMES.bean[i], q.x, q.y + 6, '#fff1b0', 11); });
   if (s === 'mill') {
     const q = project(MILL.x, MILL.h + 6, MILL.z); g.fillStyle = '#1c0d07c0'; g.fillRect(36, 208, 120, 6); g.fillStyle = '#d9a94e'; g.fillRect(36, 208, 120 * G.ground, 6); txt(G.ground >= 1 ? '挽き終わり' : '豆がなくなるまで', 96, 203, '#efe4c8', 9);
@@ -167,12 +198,17 @@ function overlay() {
   if (s === 'pour') { dial(36, 42, 1 - G.temp, NAMES.temp, order().temp, '湯の熱さ'); const q = project(PRESS.x - 32, PRESS.line, PRESS.z); txt('ここまで ▶', q.x - 2, q.y + 3, '#f0c46a', 9, 'right'); if (!G.water && G.tempAt === null && third(1 - G.temp) === order().temp && G.time > 0.5) txt('いまだ', 36, 66, '#ffe27a', 12); }
   if (s === 'press' && G.lid >= 1 && G.timeAt === null) { dial(36, 42, G.steep, NAMES.time, order().time, '浸す時間'); if (third(G.steep) === order().time) txt('いまだ', 36, 66, '#ffe27a', 12); }
   if (s === 'serve' && G.mug < 0.03 && !ptr) { txt('↓ なぞって傾ける', 96, 200 + Math.sin(T * 5) * 2, '#fff1b0', 12); }
+  if (s === 'serve' && G.menu === 'aulait') { const x = 46, y = 24, w = 100, o = order().milk, m = G.mug > 0.03 ? G.milk / G.mug : 0.5; g.fillStyle = '#1c0d07d9'; g.fillRect(x - 5, y - 16, w + 10, 30); g.fillStyle = '#4a2412'; g.fillRect(x, y, w, 7); g.fillStyle = '#efe4d0'; g.fillRect(x, y, w * m, 7); g.strokeStyle = '#f0c46a'; g.lineWidth = 2; g.strokeRect(x + w * (o - 0.07), y - 2, w * 0.14, 11); txt('牛乳', x + 9, y - 5, '#efe4c8', 8); txt('コーヒー', x + w - 14, y - 5, '#efe4c8', 8); if (ptr) { txt('◀ 牛乳', 34, 212, G.lean < -0.2 ? '#ffe27a' : '#a8957a', 10); txt('コーヒー ▶', 152, 212, G.lean > 0.2 ? '#ffe27a' : '#a8957a', 10); } }
+  if (s === 'cream') { const left = clamp(1 - G.piped / 150); g.fillStyle = '#1c0d07c0'; g.fillRect(36, 208, 120, 6); g.fillStyle = G.piped > 110 ? '#d0603f' : '#fff3dc'; g.fillRect(36, 208, 120 * left, 6); txt(G.cover >= 0.95 ? '指をはなす' : `覆えた所 ${Math.round(G.cover * 100)}%`, 96, 203, '#efe4c8', 10); if (!G.piped) { const a = T * 3, p = project(MUG.x + Math.cos(a) * 16, 42, MUG.z + Math.sin(a) * 16); txt('●', p.x, p.y + 3, '#c0702c', 9); txt('円を描く', 96, 30, '#fff1b0', 12); } }
+  if (s === 'stir') { dial(36, 42, G.cold, ['ぬるい', '冷え頃', '溶けすぎ'], 1, '冷たさ'); if (third(G.cold) === 1 && !G.done) txt('いまだ', 36, 66, '#ffe27a', 12); if (G.cold < 0.02) txt('ぐるぐる混ぜる', 96, 208, '#fff1b0', 12); }
+  if (s === 'brandy') { dial(36, 42, G.soak, ['少なめ', 'しみた', 'あふれる'], 1, 'ブランデー'); if (third(G.soak) === 1 && !G.done) txt('いまだ', 36, 66, '#ffe27a', 12); if (!G.soak) txt('長押し', 96, 200 + Math.sin(T * 5) * 2, '#fff1b0', 12); }
+  if (s === 'flame' && !G.sink) { dial(36, 42, G.burn, ['まだ白い', '飴色', '焦げる'], 1, '砂糖'); if (third(G.burn) === 1) txt('いまだ', 36, 66, '#ffe27a', 12); }
 }
 let prev = performance.now();
 function frame(now) {
   let dt = Math.min(0.05, (now - prev) / 1000); prev = now; if (stop > 0) { stop -= dt; dt = 0.0001; } T += dt;
   update(dt);
-  flow({ hot: G.pouring ? 1 : 0, potFill: G.water, cup: G.step === 'serve' ? G.flow : 0, cupFill: G.mug, boil: G.step === 'pour' && !G.pouring ? G.temp : 0, press: G.step === 'press' && G.plunge > 0 && G.plunge < 1 ? G.v : 0, sand: G.step === 'press' && G.lid >= 1 && G.timeAt === null ? 1 : 0 }, dt);
+  flow({ hot: G.pouring ? 1 : 0, potFill: G.water, cup: G.step === 'serve' ? Math.max(G.flow, G.mFlow) : 0, cupFill: G.mug, boil: G.step === 'pour' && !G.pouring ? G.temp : G.step === 'flame' && !G.sink ? 0.35 : 0, press: G.step === 'cream' && G.squeeze ? 0.16 : G.step === 'press' && G.plunge > 0 && G.plunge < 1 ? G.v : 0, sand: G.step === 'press' && G.lid >= 1 && G.timeAt === null ? 1 : 0 }, dt);
   moveCamera(G.step, dt); render(G, dt, T);
   g.setTransform(4, 0, 0, 4, 0, 0); g.clearRect(0, 0, VW, VH); if (shake > 0) { shake -= dt; g.translate(Math.random() * 3 - 1.5, Math.random() * 3 - 1.5); } $('gl').style.transform = shake > 0 ? `translate(${Math.random() * 5 - 2.5}px,${Math.random() * 5 - 2.5}px)` : '';
   puffs = puffs.filter((p) => (p.l -= dt) > 0);
@@ -182,5 +218,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 events.drip = () => bubble(900 + Math.random() * 700, 0.06);
-window.dev = { sndState, get G() { return G; }, get T() { return T; }, order, project, MILL, PRESS, MUG, set oi(v) { oi = v; }, start };
+window.dev = { sndState, get G() { return G; }, get T() { return T; }, order, go, project, MILL, PRESS, MUG, set oi(v) { oi = v; }, start };
 start(); requestAnimationFrame((t) => { prev = t; frame(t); });

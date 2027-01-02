@@ -48,7 +48,7 @@ export function hit(kind, f, v = 0.1, at = 0) {
 /* 水に空気の玉ができて鳴る「ぽこ」。小さい玉ほど高い */
 export function bubble(f = 700, v = 0.05) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + R() * 0.02, d = clamp(28 / f, 0.018, 0.09); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.35, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(out); g.connect(room); o.start(t); o.stop(t + d); }
 export const crack = (grind) => shot('crack', 0.6 + R() * 0.6, 0.75 + grind * 0.22 + R() * 0.5, 900 + grind * 500 + R() * 1600, 0.8);
-export const bean = (v = 0.3) => shot('tick', v * 1.2 * (0.5 + R() * 0.5), 0.7 + R() * 0.7);
+export const bean = (v = 0.3) => shot('tick', v * 0.85 * (0.5 + R() * 0.5), 0.7 + R() * 0.7);
 /* 毎フレーム呼ぶ。s は いま動いている物の勢い */
 export function flow(s, dt) {
   if (!ac) return;

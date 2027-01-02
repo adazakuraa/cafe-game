@@ -140,7 +140,7 @@ const glassMat = new THREE.ShaderMaterial({
     vec3 N = normalize(n); if(!gl_FrontFacing) N = -N;
     float f = pow(1.-abs(dot(N,normalize(v))), 2.2);
     float s = smoothstep(.05,0.,abs(N.x+.62))*.5 + smoothstep(.025,0.,abs(N.x+.45))*.25 + smoothstep(.08,0.,abs(N.x-.74))*.2;
-    float a = .025 + f*.6 + s*(gl_FrontFacing?1.:.25);
+    float a = .009 + f*.6 + s*(gl_FrontFacing?1.:.25);
     gl_FragColor = vec4(vec3(.82,.91,.94)*a, 1.); }`,
 });
 const liquidMat = (c = 0x3a1c0c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.08, clearcoat: 1, side: THREE.DoubleSide });
