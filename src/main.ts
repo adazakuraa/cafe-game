@@ -2,6 +2,7 @@ import './style.css';
 import { drawGuest, type GuestId } from './art/figures';
 import { createCafe, times, type TimeId } from './scene/cafe';
 import { guests } from './data/guests';
+import { wrap } from './wrap';
 import { createStory, type View } from './story';
 
 const state: { time: TimeId; guest: GuestId; node: string } = { time: 'evening', guest: 'yuno', node: 'start' };
@@ -10,6 +11,16 @@ const looks = {
 };
 let look: keyof typeof looks = 'full';
 /** 物語の試作と、人物の見本のどちらを出しているか */
+/** 文字の見本。利用者が選んだら一つに絞る */
+const fonts = { 'BIZ UDPGothic': 'UDゴシック', 'Zen Maru Gothic': '丸ゴシック', 'Klee One': '手書き風', 'Shippori Antique': 'アンチック', 'BIZ UDPMincho': 'UD明朝', DotGothic16: 'ドット' };
+let font = 'BIZ UDPGothic';
+try { const saved = localStorage.getItem('cafe-font'); if (saved && saved in fonts) font = saved; } catch { /* 保存できない場所では、開いている間だけ覚える */ }
+const setFont = (id: string) => {
+  font = id;
+  document.documentElement.style.setProperty('--font', `'${id}', sans-serif`);
+  try { localStorage.setItem('cafe-font', id); } catch { /* 同上 */ }
+};
+setFont(font);
 let mode: 'story' | 'sample' = 'story';
 let picked: string[] = [];
 let view: View;
@@ -24,6 +35,7 @@ app.innerHTML = `
   </div>
   <div class="panel" hidden>
     <div class="switch modes" role="group" aria-label="内容"></div>
+    <div class="switch fonts" role="group" aria-label="文字"></div>
     <div class="switch times" role="group" aria-label="時間帯"></div>
     <div class="switch looks" role="group" aria-label="見た目の比較"></div>
     <div class="roster" role="group" aria-label="客"></div>
@@ -85,6 +97,11 @@ roster.replaceChildren(...ids.map((id) => {
 }));
 
 function render(): void {
+  $('.fonts').replaceChildren(...Object.entries(fonts).map(([id, label]) => {
+    const b = button(label, id === font, () => { setFont(id); render(); });
+    b.style.fontFamily = `'${id}'`;
+    return b;
+  }));
   $('.modes').replaceChildren(
     button('物語の試作', mode === 'story', () => { mode = 'story'; picked = []; story.refresh(); }),
     button('人物の見本', mode === 'sample', () => { mode = 'sample'; render(); }),
@@ -105,7 +122,7 @@ function render(): void {
   name.hidden = false;
   name.textContent = guest.name;
   name.style.background = guest.color;
-  $('.line').textContent = node.line;
+  $('.line').textContent = wrap(node.line);
 
   $('.times').replaceChildren(...(Object.keys(times) as TimeId[]).map((id) =>
     button(times[id].label, id === state.time, () => { state.time = id; render(); })));
@@ -147,7 +164,7 @@ function renderStory(): void {
   name.hidden = !view.name;
   name.textContent = view.name;
   name.style.background = view.color;
-  $('.line').textContent = view.line;
+  $('.line').textContent = wrap(view.line);
   if (view.small) $('.line').append(Object.assign(document.createElement('small'), { textContent: view.small }));
   $('.looks').replaceChildren(...(Object.keys(looks) as (keyof typeof looks)[]).map((id) =>
     button(looks[id], id === look, () => { look = id; render(); })));
