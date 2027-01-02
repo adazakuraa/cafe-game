@@ -4,7 +4,7 @@ import { kit, stage } from './stage3d.js';
 import { liquid as makeLiquid, stream as makeStream, drops as makeDrops, bed as makeBed } from './liquid.js';
 const { THREE, scene, camera, renderer, key, warm, table, wall, MAKE, std, brass, steel, darkWood, knobWood, glassMat, liquidMat, mesh, group, lathe, cyl, ring, liquid, beanGeo, grounds, tex } = kit;
 
-import { MUGS, radiusAt } from './mugs.js';
+import { INNER, makeMug, radiusAt } from './mugs.js';
 import { makeExtras, AFTER, CREAM, milkPose } from './extras.js';
 export { AFTER, CREAM, milkPose };
 
@@ -92,15 +92,10 @@ for (const a of [0.5, 2.6, 4.7]) hg.add(cyl(1.3, 1.3, 54, brass, Math.cos(a) * 1
 const topS = liquid([[1.4, 32], [8.4, 37], [11.3, 46], [10.5, 55]], sandMat), botS = liquid([[10.5, 4.5], [11.3, 16], [8.4, 25]], sandMat), fall = cyl(0.5, 0.5, 26, sandMat, 0, 18, 0);
 hg.add(topS, botS, fall); hg.position.copy(SAND); root.add(hg);
 
-/* ── 陶器のマグ。内側の藍色の線が「八分目」 ── */
+/* ── 店のカップ ── */
 export const MUG = { x: -24, z: 24, line: 0.8, h: 46 };
-const mug = group(), shape = group(); mug.add(shape);
-const fillLine = mesh(new THREE.TorusGeometry(1, 0.035, 10, 64), std(0x3b6ea8)); fillLine.rotation.x = Math.PI / 2; mug.add(fillLine);
-const cupful = makeLiquid(21.7, 4, 51);
-let inner = MUGS[0].in;
-/* マグを取り替える。液体も器の内側の形に合わせる */
-export function setMug(i) { const d = MUGS[i]; inner = d.in; shape.clear(); shape.add(...d.make()); cupful.mesh.geometry = new THREE.LatheGeometry([...inner.map(([x, y]) => new THREE.Vector2(Math.max(0, x - 0.3), y - 27.5)), new THREE.Vector2(0, inner.at(-1)[1] - 27.5)], 64); }
-setMug(0);
+const mug = group(makeMug()), cupful = makeLiquid(21.7, 4, 51);
+cupful.mesh.geometry = new THREE.LatheGeometry([...INNER.map(([x, y]) => new THREE.Vector2(Math.max(0, x - 0.3), y - 27.5)), new THREE.Vector2(0, INNER.at(-1)[1] - 27.5)], 64);
 mug.add(cupful.mesh); mug.position.set(MUG.x, 0, MUG.z); root.add(mug);
 
 /* ── 客 ── */
@@ -236,7 +231,7 @@ export function render(G, dt, t) {
   cupful.set(MUG.x, cupY - 52, MUG.z, dt, t); cupful.u.ext.value = 1.2; cupful.u.thin.value.set('#a8602a'); cupful.u.deep.value.set(c).multiplyScalar(0.5); cupful.u.foam.value = ss === 'end' ? 0.45 : 0.65; cupful.u.span.value = 40;
   const mk = G.milk / Math.max(0.001, G.mug); if (mk > 0) { const a = Math.min(1, Math.pow(mk, 0.7) * 1.25); cupful.u.deep.value.lerp(milkCol, a); cupful.u.thin.value.lerp(milkThin, a); }
   if (G.menu === 'wiener' && ss !== 'serve') cupful.u.foam.value = 0.2;
-  const ly = 4 + G.line * MUG.h; fillLine.position.y = ly; fillLine.scale.set(radiusAt(inner, ly) - 0.2, radiusAt(inner, ly) - 0.2, 18); cupful.u.R.value = radiusAt(inner, cupY) - 0.3;
+  cupful.u.R.value = radiusAt(cupY) - 0.3;
   drops.update(dt);
   for (const o of [...JARS, mill, press]) o.visible = ss !== 'end'; kettle.visible = trivet.visible = ss !== 'end'; cloth.visible = ss !== 'end';
   guest.visible = ss === 'end';

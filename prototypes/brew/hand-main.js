@@ -1,9 +1,8 @@
-import { VW, VH, MILL, PRESS, MUG, CLUMPS, JARS, project, pick, moveCamera, render, tiltPose, setGuest, events, extras, setMug, rigs, AFTER, CREAM } from './hand-scene.js';
+import { VW, VH, MILL, PRESS, MUG, CLUMPS, JARS, project, pick, moveCamera, render, tiltPose, setGuest, events, extras, rigs, AFTER, CREAM } from './hand-scene.js';
 import { wake, hit, bubble, crack, bean, flow, sndState } from './sound.js';
 import { drawGuest } from './guests.js';
 import { MENUS, ORDERS, WHO, FIN_SAY, HINT_FIN, RIG } from './menus.js';
 import { makeRigs } from './rigs.js';
-import { MUGS } from './mugs.js';
 
 /* ── 共通の文章 ── */
 const NAMES = { bean: ['浅煎り', '中煎り', '深煎り'], grind: ['粗め', '中くらい', '細かめ'], temp: ['熱め', 'ふつう', 'ぬるめ'], time: ['短め', 'ふつう', '長め'] };
@@ -13,7 +12,7 @@ const HINT = {
   mill: '調節ねじで粗さを決めて、ハンドルをぐるぐる回す。一定の調子で回すと香りが立つ',
   pour: '湯は少しずつ冷めていく。金色の所で、挽いた粉を指で押さえて湯をかける。粉がふくらんで浮いてくる。全体をぬらして、真鍮の輪まで',
   press: '砂時計が金色の頃合いになったら、ボタンを押す',
-  serve: '画面を下へなぞるとプレスが傾く。マグの青い線まで注いで、指をはなす',
+  serve: '画面を下へなぞるとプレスが傾く。八分目で「いまだ」と出たら指をはなす',
   end: '',
 };
 const SAY = {
@@ -217,6 +216,7 @@ function overlay() {
   if (s === 'pour') { if (!G.water) { const q = project(PRESS.x, 10, PRESS.z); txt('挽いた粉', q.x, q.y + 4, '#fff1b0', 11); } dial(36, 42, 1 - G.temp, NAMES.temp, order().temp, '湯の熱さ'); const q = project(PRESS.x - 32, PRESS.line, PRESS.z); txt('ここまで ▶', q.x - 2, q.y + 3, '#f0c46a', 9, 'right'); if (!G.water && G.tempAt === null && third(1 - G.temp) === order().temp && G.time > 0.5) txt('いまだ', 36, 66, '#ffe27a', 12); }
   if (s === 'press' && G.lid >= 1 && G.timeAt === null) { dial(36, 42, G.steep, NAMES.time, order().time, '浸す時間'); if (third(G.steep) === order().time) txt('いまだ', 36, 66, '#ffe27a', 12); }
   if (s === 'serve' && G.menu !== 'aulait' && G.mug < 0.03 && !ptr) { txt('↓ なぞって傾ける', 96, 200 + Math.sin(T * 5) * 2, '#fff1b0', 12); }
+  if (s === 'serve' && !both() && !G.done && Math.abs(G.mug + G.flow * 0.03 - G.line) < 0.055) txt('いまだ', 96, 40, '#ffe27a', 15);
   /* 左から牛乳、右からコーヒーが伸びて、金色の印で出会えばちょうどいい */
   if (both()) {
     const x = 26, y = 30, w = 140, o = x + w * order().milk, m = Math.min(w, (w * G.milk) / G.line), k = Math.min(w, (w * (G.mug - G.milk)) / G.line);
@@ -230,9 +230,6 @@ function overlay() {
   if (s === 'brandy') { dial(36, 42, G.soak, ['少なめ', 'しみた', 'あふれる'], 1, 'ブランデー'); if (third(G.soak) === 1 && !G.done) txt('いまだ', 36, 66, '#ffe27a', 12); if (!G.soak) txt('長押し', 96, 200 + Math.sin(T * 5) * 2, '#fff1b0', 12); }
   if (s === 'flame' && !G.sink) { dial(36, 42, G.burn, ['まだ白い', '飴色', '焦げる'], 1, '砂糖'); if (third(G.burn) === 1) txt('いまだ', 36, 66, '#ffe27a', 12); }
 }
-/* カップの絵付けを選ぶ */
-let cupNo = 0; try { cupNo = Math.min(MUGS.length - 1, +localStorage.getItem('cup') || 0); } catch { /* 既定のまま */ }
-function cups() { const box = $('cups'); box.innerHTML = ''; MUGS.forEach((m, i) => { const b = document.createElement('button'); b.textContent = `${i + 1} ${m.name}`; b.setAttribute('aria-pressed', i === cupNo); b.onclick = () => { cupNo = i; try { localStorage.setItem('cup', i); } catch { /* 覚えなくても使える */ } cups(); }; box.append(b); }); setMug(cupNo); }
 makeRigs({ G: () => G, T: () => T, ptr: () => ptr, release: () => { ptr = null; }, order, go, pop, mark, hit, bubble, bean, steam, txt, dial, every, controls, served, chime, lean, third, g, VW });
 let prev = performance.now();
 function frame(now) {
@@ -248,5 +245,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 events.drip = () => bubble(900 + Math.random() * 700, 0.06);
-window.dev = { sndState, setMug, get G() { return G; }, get T() { return T; }, order, go, project, MILL, PRESS, MUG, set oi(v) { oi = v; }, start };
-cups(); start(); requestAnimationFrame((t) => { prev = t; frame(t); });
+window.dev = { sndState, get G() { return G; }, get T() { return T; }, order, go, project, MILL, PRESS, MUG, set oi(v) { oi = v; }, start };
+start(); requestAnimationFrame((t) => { prev = t; frame(t); });

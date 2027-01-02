@@ -3,6 +3,7 @@
 import { kit } from './stage3d.js';
 import { stream } from './liquid.js';
 import { MUG, VIEWS, root, drops, rigs, pick, project } from './hand-scene.js';
+import { makeDemitasse } from './mugs.js';
 import { RIG } from './menus.js';
 const { THREE, std, steel, brass, mesh, group, lathe, ring, tex, glassMat } = kit;
 const copper = std(0xb8683c, { metalness: 0.9, roughness: 0.3, side: THREE.DoubleSide }), wood = std(0x4a2614, { roughness: 0.5 }), white = std(0xe9e1d0, { roughness: 0.4, side: THREE.DoubleSide }), blue = std(0x4a78a8), coffee = std(0x2c1208, { roughness: 0.15 }), steel2 = Object.assign(steel.clone(), { side: THREE.DoubleSide });
@@ -12,7 +13,7 @@ const dome = (r, m, k) => { const d = mesh(new THREE.SphereGeometry(r, 40, 16, 0
 const dots = (base, cols, n, size, S = 256) => tex(S, S, (g) => { g.fillStyle = base; g.fillRect(0, 0, S, S); for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.arc(Math.random() * S, Math.random() * S, Math.random() * size + 0.8, 0, 7); g.fill(); } });
 const X = MUG.x, Z = MUG.z, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, A = new THREE.Vector3(), B = new THREE.Vector3();
 const at = (x, y, z) => project(X + x, y, Z + z), view = (x, y, z, d, p) => [[X + x, y, Z + z], d, p];
-Object.assign(VIEWS, { tmix: view(130, 22, 2, 430, 50), sand: view(40, 36, 2, 400, 42), tpour: view(-14, 32, 20, 300, 44), tamp: view(112, 26, 22, 290, 32), lock: view(4, 62, 6, 340, 24), pull: view(6, 70, 0, 410, 20) });
+Object.assign(VIEWS, { tmix: view(130, 22, 2, 430, 50), sand: view(40, 36, 2, 400, 42), tpour: view(-14, 32, 20, 300, 44), tamp: view(112, 24, 22, 290, 38), pull: view(0, 68, 0, 410, 20), drizzle: view(-44, 34, 30, 250, 52) });
 const rig = () => { const g = group(); g.position.set(X, 0, Z); g.visible = false; root.add(g); return g; };
 /* 3段階の出来の平均 → 点 */
 const score = (ms) => Math.round((ms.reduce((a, m) => a + [0.25, 0.68, 1][m], 0) / ms.length) * 100);
@@ -24,31 +25,31 @@ export function makeRigs(h) {
   /* ───── トルココーヒー ───── */
   const turk = (() => {
     const gr = rig(), sand = std(0xffffff, { roughness: 1, map: dots('#cfa468', ['#b98a4e', '#e2bd84'], 2600, 0.7) });
-    const TRAY = { x: 40, z: -8 }, MIX = { x: 126, z: 34 }, CUP = { x: -30, z: 24 };
+    const TRAY = { x: 40, z: -8 }, MIX = { x: 131, z: 44 }, CUP = { x: -30, z: 24 };
     const ripples = [25, 29, 33].map((r) => ring(r, 0.7, sand, 18.2)), tray = group(rod(44, 16, brass, 0, 9), ring(44, 1.8, brass, 17), rod(41.6, 1, sand, 0, 17.6), ...ripples); tray.position.set(TRAY.x, 0, TRAY.z);
     const foamMat = new THREE.MeshStandardMaterial({ roughness: 0.75, map: dots('#a8713f', ['#8a5228', '#c08a54', '#6f3d1a', '#b77d48'], 600, 4) });
     const foam = dome(13.2, foamMat, 0.5), inside = rod(13.6, 1, std(0x6a3b1c, { roughness: 1 })), pot = group(lathe([[0, 0], [20, 0], [23, 4], [22, 16], [14, 30], [13.5, 34], [17, 41], [16, 41], [12.8, 34], [13, 30], [21, 15], [21, 4], [0, 2]], copper), tube([[16, 35, 0], [34, 41, 2], [60, 52, 6]], 2.2, brass), foam, inside);
-    const tin = group(rod(14, 22, std(0x6b2f26, { roughness: 0.4 }), 0, 11), ring(14, 0.9, brass, 22), dome(12.6, std(0x4a2814, { roughness: 1 }), 0.35)); tin.children[2].position.y = 21; tin.position.set(90, 0, -18);
-    const sugar = group(lathe([[0, 1], [8, 1], [14, 8], [15, 18], [14, 18], [0, 4]], white), ring(14.6, 0.5, blue, 18), dome(13, std(0xfffaf0, { roughness: 1 }), 0.5)); sugar.children[2].position.y = 15; sugar.position.set(131, 0, -40);
+    const tin = group(rod(14, 22, std(0x6b2f26, { roughness: 0.4 }), 0, 11), ring(14, 0.9, brass, 22), dome(12.6, std(0x4a2814, { roughness: 1 }), 0.35)); tin.children[2].position.y = 21; tin.position.set(104, 0, -14);
+    const sugar = group(lathe([[0, 1], [8, 1], [14, 8], [15, 18], [14, 18], [0, 4]], white), ring(14.6, 0.5, blue, 18), dome(13, std(0xfffaf0, { roughness: 1 }), 0.5)); sugar.children[2].position.y = 15; sugar.position.set(136, 0, -42);
     const jug = group(lathe([[0, 1], [12, 1], [14, 4], [13, 24], [10, 32], [12, 40]], glassMat), rod(12, 24, std(0xb9d3d6, { roughness: 0.1, transparent: true, opacity: 0.55 }), 0, 15), tube([[11, 34, 0], [22, 32, 0], [21, 14, 0], [13, 10, 0]], 1.5, glassMat)); const JUG = new THREE.Vector3(166, 0, -20);
     const spoon = group(mesh(new THREE.SphereGeometry(5, 24, 12, 0, 6.2832, 1.5708, 1.5708), steel2), tube([[4, 0, 0], [16, 4, 0], [34, 12, 0]], 1, steel)), load = dome(4.6, std(0xffffff, { roughness: 1 }), 0.7); spoon.add(load);
-    const cup = group(lathe([[0, 1], [20, 1], [23, 3.4], [22, 4], [0, 2.6]], white), ring(22.6, 0.4, blue, 3.6), lathe([[0, 2.6], [9, 2.6], [13, 12], [15.6, 28], [14.6, 28], [12, 12], [0, 5]], white), ring(15.1, 0.5, blue, 28), tube([[-14.5, 23, 0], [-22, 24, 0], [-21, 14, 0], [-13, 12, 0]], 1.4, white));
+    const cup = makeDemitasse();
     const drink = rod(1, 0.6, coffee), froth = mesh(new THREE.CircleGeometry(1, 40), Object.assign(foamMat.clone(), { transparent: true })); froth.rotation.x = -Math.PI / 2; cup.add(drink, froth);
     gr.add(tray, pot, tin, sugar, jug, spoon, cup); const water = stream(gr), pour = stream(gr);
     const GOLD = 0.72, SRC = { coffee: tin, sugar }, k = () => G().k;
     return {
       group: gr, first: 'tmix', rows: ['sugar', 'boil', 'froth'],
-      init: () => ({ coffee: 0, sugar: 0, water: 0, act: null, heat: 0, rise: 0, lifts: [], depth: -0.6, dx: 0, held: false, tilt: 0, want: 0, cup: 0, froth: 1, flow: 0, wait: 0 }),
+      init: () => ({ coffee: 0, sugar: 0, water: 0, act: null, heat: 0.3, rise: 0, lifts: [], depth: -0.6, dx: 0, held: false, tilt: 0, want: 0, cup: 0, froth: 1, flow: 0, wait: 0 }),
       down(p) {
         const s = G().step, q = k();
         if (s === 'tmix' && !q.act) {
-          const d = (x, y, z) => { const o = at(x, y, z); return Math.hypot(o.x - p.x, o.y - p.y); }, c = [['coffee', d(90, 14, -18)], ['sugar', d(131, 12, -40)], ['water', d(166, 18, -20)]].sort((a, b) => a[1] - b[1])[0];
+          const d = (x, y, z) => { const o = at(x, y, z); return Math.hypot(o.x - p.x, o.y - p.y); }, c = [['coffee', d(104, 14, -14)], ['sugar', d(136, 12, -42)], ['water', d(166, 18, -20)]].sort((a, b) => a[1] - b[1])[0];
           if (c[1] > 34) return; if (c[0] === 'water' && !q.coffee) { pop(RIG.turk.first, VW / 2, 62, '#ff9c7a', 13); return; } if (c[0] === 'coffee' && q.coffee) return; if (c[0] === 'sugar' && q.sugar >= 2) { pop(RIG.turk.full, VW / 2, 62); return; }
           q.act = { kind: c[0], t: 0 }; hit(c[0] === 'water' ? 'glass' : 'metal', c[0] === 'water' ? 1900 : 2100, 0.05);
         }
         if (s === 'sand' && q.lifts.length < 3) { q.held = true; q.x0 = p.x - q.dx * 4; }
       },
-      drag(p, ptr) { const q = k(); if (G().step === 'sand' && q.held) { q.want = clamp(0.4 + (p.y - ptr.y0) / 65, 0.15, 1); q.wantX = clamp((p.x - q.x0) / 4, -13, 13); } if (G().step === 'tpour' && !q.done) q.want = h.lean(p.y - ptr.y0); },
+      drag(p, ptr) { const q = k(); if (G().step === 'sand' && q.held) { q.want = clamp(0.7 + (p.y - ptr.y0) / 65, 0.15, 1); q.wantX = clamp((p.x - q.x0) / 4, -13, 13); } if (G().step === 'tpour' && !q.done) q.want = h.lean(p.y - ptr.y0); },
       up() {
         const q = k();
         if (G().step === 'sand' && q.held) { q.held = false; if (q.rise < 0.45) { pop(RIG.turk.early, VW / 2, 62); return; } this.lift(q.rise >= GOLD ? 2 : 1, q.rise >= GOLD ? RIG.turk.just : RIG.turk.soon); }
@@ -66,10 +67,10 @@ export function makeRigs(h) {
         }
         if (s === 'sand') {
           const t = q.held ? q.want : -0.6, was = q.depth; q.depth += (t - q.depth) * Math.min(1, dt * 9); q.dx += ((q.held ? q.wantX ?? 0 : q.dx * 0.9) - q.dx) * Math.min(1, dt * 10); if (was < 0 && q.depth >= 0) bean(0.35);
-          if (q.depth > 0) { q.heat = clamp(q.heat + q.depth * dt * 0.34); q.rise += q.depth * dt * (0.1 + q.heat * 0.52); if (Math.random() < q.rise * dt * 26) bubble(260 + Math.random() * 500, 0.02 + q.rise * 0.03); } else { q.rise = Math.max(0, q.rise - dt * 0.9); q.heat = Math.max(0, q.heat - dt * 0.05); }
+          if (q.depth > 0) { q.heat = clamp(q.heat + q.depth * dt * 0.6); q.rise += q.depth * dt * (0.22 + q.heat * 0.75); if (Math.random() < q.rise * dt * 26) bubble(260 + Math.random() * 500, 0.02 + q.rise * 0.03); } else { q.rise = Math.max(0, q.rise - dt * 1.5); q.heat = Math.max(0, q.heat - dt * 0.05); }
           if (every('tst', 0.28 - q.heat * 0.16) && q.heat > 0.15) steam(X + TRAY.x + q.dx, 62, Z + TRAY.z);
           if (q.rise >= 1) { q.held = false; h.release(); q.rise = 0.98; for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28; drops.add(X + TRAY.x + q.dx + Math.cos(a) * 16, 56, Z + TRAY.z + Math.sin(a) * 16, Math.cos(a) * 22, 20, Math.sin(a) * 22, 1.3, '#8a5228', 18); } this.lift(0, RIG.turk.over); }
-          if (q.lifts.length >= 3 && (q.wait += dt) > 0.9) { const n = q.lifts.reduce((a, b) => a + b, 0); mark('boil', n >= 5 ? 2 : n >= 3 ? 1 : 0, RIG.turk.rows.boil); q.want = 0; go('tpour'); }
+          if (q.lifts.length >= 3 && (q.wait += dt) > 0.6) { const n = q.lifts.reduce((a, b) => a + b, 0); mark('boil', n >= 5 ? 2 : n >= 3 ? 1 : 0, RIG.turk.rows.boil); q.want = 0; go('tpour'); }
         }
         if (s === 'tpour') {
           if (q.done) q.want = 0; q.tilt += (q.want - q.tilt) * Math.min(1, dt * (q.want < q.tilt ? 10 : 9)); q.flow = clamp((q.tilt - 0.72 - q.cup * 0.42) / 0.34);
@@ -80,7 +81,7 @@ export function makeRigs(h) {
       },
       overlay() {
         const q = k(), s = G().step;
-        if (s === 'tmix') { const l = (t, x, z, c) => { const p = at(x, 0, z); txt(t, p.x, p.y + 3, c, 11); }; l(RIG.turk.items[0], 90, 2, q.coffee ? '#8f7d62' : '#fff1b0'); l(RIG.turk.items[1] + (q.sugar ? ` ×${q.sugar}` : ''), 131, -27, '#fff1b0'); l(RIG.turk.items[2], 166, 2, q.coffee ? '#fff1b0' : '#8f7d62'); }
+        if (s === 'tmix') { const l = (t, x, z, c) => { const p = at(x, 0, z); txt(t, p.x, p.y + 3, c, 11); }; l(RIG.turk.items[0], 100, 5, q.coffee ? '#8f7d62' : '#fff1b0'); l(RIG.turk.items[1] + (q.sugar ? ` ×${q.sugar}` : ''), 136, -29, '#fff1b0'); l(RIG.turk.items[2], 166, 2, q.coffee ? '#fff1b0' : '#8f7d62'); }
         if (s === 'sand') {
           const x = 168, y = 50, H = 110; g.fillStyle = '#1c0d07d9'; g.fillRect(x - 6, y - 18, 24, H + 24); g.fillStyle = '#5d4638'; g.fillRect(x, y, 12, H); g.fillStyle = '#f0c46a'; g.fillRect(x, y + H * 0.02, 12, H * (0.98 - GOLD)); g.fillStyle = '#d0603f'; g.fillRect(x, y - 2, 12, 4);
           g.fillStyle = '#a8713f'; g.fillRect(x + 3, y + H * (1 - q.rise), 6, H * q.rise); g.fillStyle = '#fff'; g.fillRect(x - 2, y + H * (1 - q.rise) - 1, 16, 2); txt(RIG.turk.foam, x + 6, y - 7, '#efe4c8', 9);
@@ -124,50 +125,71 @@ export function makeRigs(h) {
     const tamper = group(rod(11.5, 4, steel, 0, 2), rod(2.4, 10, steel, 0, 8), lathe([[0, 12], [5, 13], [7.4, 20], [6.6, 28], [0, 31]], wood));
     const geo = new THREE.SphereGeometry(13, 48, 32), ice = mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), 0, 33, 0), col = new Float32Array(geo.attributes.position.count * 3); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); const C0 = new THREE.Color('#fbeecb'), C1 = new THREE.Color('#5a2a10'), C2 = new THREE.Color('#b07a48'), cc = new THREE.Color();
     const pool = rod(1, 0.6, coffee, 0, 26), coupe = group(lathe([[0, 0], [14, 0], [14.5, 1], [4, 3.5], [3, 11], [9, 15], [18, 22], [21, 34], [20.2, 34], [17, 23], [0, 16]], steel2), ice, pool);
-    gr.add(body, arm, pin, pf, stand, tamper, coupe); const sh = [stream(gr), stream(gr)], k = () => G().k, N = 9, BX = (i) => (i - (N - 1) / 2) * 2.7;
+    /* 淹れたコーヒーを受ける、小さなガラスの器 */
+    const shot = group(lathe([[0, 1], [8, 1], [9, 2.5], [9.6, 20], [10.4, 21]], glassMat), rod(1, 1, coffee), tube([[9.6, 17, 0], [17, 17, 0], [17, 7, 0], [9.2, 5, 0]], 1.3, glassMat));
+    gr.add(body, arm, pin, pf, stand, tamper, coupe, shot); const sh = [stream(gr), stream(gr)], pour = stream(gr), k = () => G().k;
+    const CP = { x: -44, z: 30 }, GOLD = [0.6, 0.86], n = geo.attributes.position.count, acc = new Float32Array(n);
+    const DOTS = Array.from({ length: 30 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 30) * 11.5; return { x: Math.cos(a) * r, z: Math.sin(a) * r }; });
+    const say = RIG.lever;
     return {
-      group: gr, first: 'tamp', rows: ['tamp', 'pull', 'cover', 'amt'],
-      init: () => ({ force: 0, tilt: 0, err: 0, n: 0, dx: 0, held: false, turn: 0, pull: 0, want: 0, P: 0, amt: 0, good: 0, time: 0, x: 0, wantX: 0, cover: Array(N).fill(0), wait: 0 }),
-      down(p) { const q = k(); q.held = true; q.x0 = p.x; q.base = G().step === 'lock' ? q.turn : q.wantX; },
-      drag(p, ptr) { const q = k(), s = G().step; if (s === 'tamp') q.dx = (p.x - q.x0) / 42; if (s === 'lock') { const was = q.turn; q.turn = clamp(Math.max(q.turn, q.base + (p.x - q.x0) / 80)); if (Math.floor(was * 5) !== Math.floor(q.turn * 5)) hit('metal', 700 + q.turn * 300, 0.05); } if (s === 'pull' && !q.done) { q.want = clamp((p.y - ptr.y0) / 78); q.wantX = clamp(q.base + (p.x - q.x0) / 3.2, -13, 13); } },
-      up() { const q = k(); q.held = false; q.want = 0; q.dx = 0; },
-      controls(add) { const q = k(); if (G().step === 'pull' && q.btn && !q.done) add(RIG.lever.serve, () => this.close()); },
-      close() { const q = k(); if (q.done) return; q.done = true; q.want = 0; q.wait = 0; const a = h.third(Math.min(0.99, q.amt)), c = q.cover.reduce((x, y) => x + y, 0) / N, r = q.good / Math.max(0.01, q.time), w = h.order().amt; G().off = Math.sign(a - w); G().marks.amt = a === w ? 2 : 0; G().marks.cover = c > 0.88 ? 2 : c > 0.6 ? 1 : 0; mark('pull', r > 0.6 ? 2 : r > 0.3 ? 1 : 0, RIG.lever.rows.pull); h.controls(); },
+      group: gr, first: 'tamp', rows: ['tamp', 'amt', 'cover'],
+      init() { acc.fill(0); return { force: 0, held: false, pressed: false, turn: 0, pull: 0, want: 0, amt: 0, left: 1, dots: DOTS.map(() => 0), cover: 0, fx: null, fz: 0, wait: 0 }; },
+      down() { k().held = true; },
+      drag(p, ptr) {
+        const q = k(), s = G().step; if (s === 'pull' && !q.done) q.want = clamp(0.35 + (p.y - ptr.y0) / 70);
+        if (s === 'drizzle') { const w = pick(p.x, p.y, 42); let dx = w.x - X - CP.x, dz = w.z - Z - CP.z; const d = Math.hypot(dx, dz), m = 12.5; if (d > m) { dx *= m / d; dz *= m / d; } q.fx = dx; q.fz = dz; }
+      },
+      up() { const q = k(); q.held = false; q.want = 0; if (G().step === 'tamp' && q.force > 0.12 && !q.pressed) this.pressed(); },
+      pressed() { const q = k(), f = q.force, ok = f >= GOLD[0] && f <= GOLD[1]; q.pressed = true; q.wait = 0; mark('tamp', ok ? 2 : Math.abs(f - 0.73) < 0.27 ? 1 : 0, ok ? say.rows.tamp : f < GOLD[0] ? say.soft : say.hard); hit('wood', 150, 0.14); },
+      controls() {},
       update(dt) {
         const q = k(), s = G().step;
-        if (s === 'tamp') {
-          const t = G().time; if (q.held && q.force < 1) { q.tilt = 0.55 * Math.sin(t * 1.5) + 0.4 * Math.sin(t * 2.5 + 1) + q.dx; q.force = Math.min(1, q.force + dt * 0.42); q.err += Math.abs(q.tilt) * dt; q.n += dt; if (every('tm', 0.16)) bean(0.16); if (q.force >= 1) { const e = q.err / q.n; mark('tamp', e < 0.3 ? 2 : e < 0.55 ? 1 : 0, RIG.lever.rows.tamp); hit('wood', 150, 0.14); q.wait = 0; } } else if (q.force < 1) q.tilt *= 0.9;
-          if (q.force >= 1 && (q.wait += dt) > 0.9) go('lock');
-        }
-        if (s === 'lock' && q.turn >= 1) { if (!q.wait2) { hit('metal', 420, 0.14); hit('wood', 200, 0.1); pop(RIG.lever.locked, VW / 2, 62, '#ffe27a', 15); } if ((q.wait2 = (q.wait2 || 0) + dt) > 0.6) { q.wantX = 0; go('pull'); } }
+        if (s === 'tamp') { if (q.held && !q.pressed && G().time > 0.3) { q.force = Math.min(1, q.force + dt * 0.62); if (every('tm', 0.14)) bean(0.16); if (q.force >= 1) this.pressed(); } if (q.pressed && (q.wait += dt) > 0.9) { q.wait = 0; go('pull'); } }
         if (s === 'pull') {
-          /* 湯が通るほど粉の抵抗が減り、同じ力では圧が落ちていく */
-          q.pull += (q.want - q.pull) * Math.min(1, dt * 8); q.P = clamp(q.pull * (1.2 - q.amt * 0.5) + (q.pull > 0.1 ? Math.sin(h.T() * 2.3) * 0.03 : 0)); q.x += (q.wantX - q.x) * Math.min(1, dt * 10);
-          const f = q.P > 0.14 && !q.done ? 0.5 + q.P : 0; q.f = f;
-          if (f) { q.amt = Math.min(1, q.amt + f * dt * 0.115); q.time += dt; if (h.third(q.P) === 1) q.good += dt; for (let i = 0; i < N; i++) q.cover[i] = Math.min(1, q.cover[i] + dt * f * 2.6 * Math.exp(-((BX(i) + q.x) ** 2) / 11)); if (every('ls', 0.2)) steam(X + q.x, 58, Z); if (!q.btn && q.amt > 0.1) { q.btn = true; h.controls(); } if (q.amt >= 1) this.close(); }
+          /* 持ち手はひとりでに機械へはまる */
+          const was = q.turn; q.turn = Math.min(1, q.turn + dt * 1.8); if (was < 1 && q.turn >= 1) { hit('metal', 420, 0.12); hit('wood', 200, 0.08); }
+          q.pull += ((q.turn < 1 ? 0 : q.want) - q.pull) * Math.min(1, dt * 9); q.f = q.pull > 0.15 && !q.done ? 0.3 + q.pull * 0.8 : 0;
+          if (q.f) { q.amt = Math.min(1, q.amt + q.f * dt * 0.27); q.wait = 0; if (every('ls', 0.2)) steam(X, 40, Z); }
+          else q.wait += dt;
+          if (!q.done && (q.amt >= 1 || (q.amt > 0.08 && !h.ptr() && q.wait > 0.4))) { const a = h.third(Math.min(0.99, q.amt)), d = a - h.order().amt; q.done = true; q.want = 0; q.wait = 0; G().off = Math.sign(d); mark('amt', d ? 0 : 2, say.amt[a]); }
+          if (q.done && q.wait > 0.9) { q.done = false; q.wait = 0; go('drizzle'); }
+        }
+        if (s === 'drizzle') {
+          q.f = q.held && q.fx !== null && q.left > 0 && !q.done && G().time > 0.4 ? 1 : 0;
+          if (q.f) {
+            q.left = Math.max(0, q.left - dt * 0.27); const put = (x, z, v) => Math.min(1, v + dt * 5 * Math.exp(-((x - q.fx) ** 2 + (z - q.fz) ** 2) / 15));
+            q.dots = q.dots.map((v, i) => put(DOTS[i].x, DOTS[i].z, v)); q.cover = q.dots.filter((v) => v > 0.45).length / DOTS.length; const p = geo.attributes.position; for (let i = 0; i < n; i++) acc[i] = put(p.getX(i), p.getZ(i), acc[i]); if (every('ls', 0.2)) steam(X + CP.x, 50, Z + CP.z);
+          }
+          if (!q.done && (q.left <= 0 || q.cover >= 1)) { q.done = true; q.wait = 0; mark('cover', q.cover >= 0.9 ? 2 : q.cover >= 0.65 ? 1 : 0, q.cover >= 0.9 ? say.all : say.miss); }
           if (q.done && (q.wait += dt) > 1.1) served();
         }
       },
       overlay() {
         const q = k(), s = G().step;
-        if (s === 'tamp') { const ok = Math.abs(q.tilt) < 0.3; bar(40, 212, 112, q.force, '#d9a94e'); txt(RIG.lever.force, 96, 206, '#efe4c8', 9); g.fillStyle = '#1c0d07d9'; g.fillRect(44, 26, 104, 18); g.fillStyle = '#7f9a5c'; g.fillRect(48, 30, 96, 10); g.fillStyle = '#f0c46a'; g.fillRect(83, 30, 2, 10); g.fillRect(107, 30, 2, 10); g.fillStyle = ok ? '#f6ffd8' : '#ffb59a'; g.beginPath(); g.ellipse(96 + clamp(q.tilt, -1, 1) * 40, 35, 8, 4, 0, 0, 7); g.fill(); txt(RIG.lever.level, 96, 21, '#efe4c8', 9); if (!q.held && q.force < 1) txt(RIG.lever.press, 96, 62 + bob(), '#fff1b0', 12); }
-        if (s === 'lock' && q.turn < 1) txt(RIG.lever.turn, 96, 200 + bob(), '#fff1b0', 13);
-        if (s === 'pull') { dial(36, 42, q.P, RIG.lever.P, 1, RIG.lever.pressure); dial(156, 42, q.amt, RIG.lever.amt, h.order().amt, RIG.lever.amount); const y = 205, n = q.cover.length; for (let i = 0; i < n; i++) { g.fillStyle = q.cover[i] > 0.88 ? '#8a4a20' : q.cover[i] > 0.4 ? '#c99a66' : '#fbeecb'; g.fillRect(60 + i * 8, y, 7, 7); } txt(RIG.lever.cover, 96, y - 4, '#efe4c8', 9); if (!q.held && !q.btn) txt(RIG.lever.pull, 96, 92 + bob(), '#fff1b0', 12); }
+        if (s === 'tamp') { const x = 36, w = 120, y = 210; bar(x, y, w, q.force, '#d9a94e'); g.fillStyle = '#ffe27a'; for (const v of GOLD) g.fillRect(x + w * v - 1, y - 4, 2, 14); g.fillStyle = '#ffe27a44'; g.fillRect(x + w * GOLD[0], y, w * (GOLD[1] - GOLD[0]), 6); txt(say.force, 96, 203, '#efe4c8', 10); if (q.held && q.force >= GOLD[0] && q.force <= GOLD[1]) txt(say.now, 96, 40, '#ffe27a', 15); else if (!q.held && !q.pressed) { const p = at(TAMP.x, 22, TAMP.z); txt(say.powder, p.x + 52, p.y, '#fff1b0', 11); txt(say.press, 96, 34 + bob(), '#fff1b0', 13); } }
+        if (s === 'pull' && q.turn >= 1) { const w = h.order().amt; dial(156, 42, q.amt, say.amt, w, say.amount); if (!q.done) { if (q.held && h.third(q.amt) === w && q.amt > 0.08) txt(say.now, 80, 40, '#ffe27a', 15); else if (!q.held && !q.amt) txt(say.pull, 78, 40 + bob(), '#fff1b0', 13); } }
+        if (s === 'drizzle') { bar(36, 210, 120, q.left, '#9a5a30'); txt(`${say.cover} ${Math.round(q.cover * 100)}%`, 96, 203, '#efe4c8', 10); if (q.left === 1) txt(say.tip, 96, 30 + bob(), '#fff1b0', 13); }
       },
-      flow() { const q = k(), s = G().step; return s === 'pull' ? { cup: q.f ? 0.35 : 0, cupFill: 0.8, press: q.f ? q.P * 0.5 : 0, boil: 0.05 } : { press: s === 'tamp' && q.held && q.force < 1 ? 0.3 : 0 }; },
+      flow() { const q = k(), s = G().step; return s === 'tamp' ? { press: q.held && !q.pressed ? 0.3 : 0 } : { cup: q.f ? 0.4 : 0, cupFill: 0.8, press: s === 'pull' && q.f ? 0.25 : 0 }; },
       render(dt, t) {
-        const q = k(), s = G().step, end = s === 'end'; body.visible = arm.visible = pin.visible = pf.visible = !end; stand.visible = tamper.visible = s === 'tamp';
-        if (s === 'tamp') { pf.position.set(TAMP.x, TAMP.y, TAMP.z); pf.rotation.y = 0.35; } else { pf.position.set(0, 66, -2); pf.rotation.y = mix(-0.6, 0.95, q.turn); pf.position.y = 62 + q.turn * 4; }
-        mound.scale.set(1, 0.6 - q.force * 0.45, 1); mound.visible = s === 'tamp' || s === 'lock'; const up = q.held || q.force > 0 ? 0 : 18; tamper.position.set(TAMP.x, TAMP.y + 8.6 - q.force * 5 + up + (q.force >= 1 ? q.wait * 50 : 0), TAMP.z); tamper.rotation.z = -clamp(q.tilt, -1.2, 1.2) * 0.3;
-        arm.rotation.x = 0.15 + q.pull * 0.85 + q.amt * 0.35; needle.rotation.z = 1.9 - q.P * 3.8;
-        coupe.visible = s === 'lock' || s === 'pull' || end; coupe.position.set(end ? 0 : q.x, end ? 0.8 : 8.6, end ? 0 : -2); const cv = q.cover.reduce((a, b) => a + b, 0) / N;
-        ice.scale.set(1 + cv * 0.03, 1 - q.amt * 0.2, 1); ice.position.y = 31 - q.amt * 2;
+        const q = k(), s = G().step, end = s === 'end', tamping = s === 'tamp', dz = s === 'drizzle';
+        for (const o of [body, arm, pin, pf]) o.visible = !end; stand.visible = tamper.visible = tamping; coupe.visible = !tamping; shot.visible = s === 'pull' || dz;
+        if (tamping) { pf.position.set(TAMP.x, TAMP.y, TAMP.z); pf.rotation.y = 0.35; } else { pf.position.set(0, mix(56, 66, q.turn), -2); pf.rotation.y = mix(-0.6, 0.95, q.turn); }
+        mound.scale.set(1, 0.95 - Math.min(0.85, q.force * 1.1), 1); mound.visible = s !== 'drizzle'; const top = q.pressed ? 1 + q.wait * 46 : q.held ? 7 - q.force * 6 : 20; tamper.position.lerp(A.set(TAMP.x + (q.pressed ? q.wait * 20 : 0), TAMP.y + 2.5 + top, TAMP.z), tamper.position.y ? Math.min(1, dt * 16) : 1);
+        arm.rotation.x = 0.1 + q.pull * 1.15; needle.rotation.z = 1.9 - q.pull * 3;
+        coupe.position.set(end ? 0 : CP.x, 0.8, end ? 0 : CP.z); const used = 1 - q.left, full = used * (0.35 + q.amt * 0.65);
+        ice.scale.set(1, 1 - full * 0.16, 1); ice.position.y = 31 - full * 2;
         /* アイスの表面を、かかった所だけコーヒー色に染める。下ほど筋になって垂れる */
-        const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = clamp(x / 2.7 + (N - 1) / 2, 0, N - 1.001), j = Math.floor(f), c = mix(q.cover[j], q.cover[j + 1] ?? 0, f - j), run = 0.5 + 0.5 * Math.sin(x * 1.7 + z * 1.1 + Math.sin(z * 0.9) * 1.3), a = clamp((c * (0.75 + q.amt * 0.7) - (1 - y / 13) * (0.1 + run * 0.95) - run * 0.12) * 3); cc.copy(C0).lerp(C2, Math.min(1, a * 2)).lerp(C1, Math.max(0, a * 1.5 - 0.6)); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; } geo.attributes.color.needsUpdate = true;
-        pool.visible = q.amt > 0.03; pool.position.y = 19 + q.amt * 11; const pr = 12 + q.amt * 7.2; pool.scale.set(pr, 1, pr);
-        sh.forEach((m, i) => { const x = i ? 2.2 : -2.2, rx = x - q.x, top = 8.6 + ice.position.y + 13 * ice.scale.y * Math.sqrt(Math.max(0, 1 - Math.min(1, (rx / 13) ** 2))); m.update(s === 'pull' && !!q.f, A.set(x, 59, -2), B.set(x, top, 1), 0.9 + q.P * 0.8, dt, t); m.u.col.value.set('#4a210c'); m.u.rimc.value.set('#b87038'); m.u.a.value = 0.95; if (m.landed && Math.random() < dt * 6) drops.add(X + x, top + 1, Z + 1, Math.random() * 30 - 15, 40, 20, 0.5, '#6a3212', 10); });
+        if (q.f || q.left === 1) { const p = geo.attributes.position; for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), run = 0.5 + 0.5 * Math.sin(Math.atan2(z, x) * 9 + Math.sin(y * 0.4)), a = clamp((acc[i] * 1.1 - (1 - y / 13) * (0.1 + run * 0.8) - run * 0.08) * 3); cc.copy(C0).lerp(C2, Math.min(1, a * 2)).lerp(C1, Math.max(0, a * 1.5 - 0.6)); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; } geo.attributes.color.needsUpdate = true; }
+        pool.visible = full > 0.03; pool.position.y = 19 + full * 11; const pr = 12 + full * 7.2; pool.scale.set(pr, 1, pr);
+        /* 受けた器。かけるときは、指の少し右から傾ける */
+        const fill = (dz ? q.left : 1) * q.amt, cy = 2.5 + fill * 15; shot.children[1].visible = fill > 0.02; shot.children[1].position.y = cy; shot.children[1].scale.set(8.4, 1, 8.4);
+        if (dz) { const fx = q.fx ?? 14, fz = q.fx === null ? 0 : q.fz; shot.position.lerp(A.set(CP.x + fx + 27, q.f ? 64 : 58, CP.z + fz), Math.min(1, dt * 14)); shot.rotation.z += ((q.f ? 1.25 : 0.25) - shot.rotation.z) * Math.min(1, dt * 14); shot.rotation.y = 0; } else { shot.position.set(0, 8.6, -2); shot.rotation.z = 0; }
+        sh.forEach((m, i) => { const x = i ? 2.2 : -2.2; m.update(s === 'pull' && !!q.f, A.set(x, 59, -2), B.set(x, 9 + cy, -2), 0.7 + q.pull * 0.9, dt, t); m.u.col.value.set('#4a210c'); m.u.rimc.value.set('#b87038'); m.u.a.value = 0.95; });
+        const fx = q.fx ?? 0, fz = q.fz, iy = 0.8 + ice.position.y + 13 * ice.scale.y * Math.sqrt(Math.max(0, 1 - (fx * fx + fz * fz) / 169)); pour.update(dz && !!q.f && shot.rotation.z > 1, A.set(CP.x + fx + 7, 70, CP.z + fz), B.set(CP.x + fx, iy, CP.z + fz), 1.5, dt, t); pour.u.col.value.set('#4a210c'); pour.u.rimc.value.set('#b87038'); pour.u.a.value = 0.95;
+        if (pour.landed && Math.random() < dt * 8) drops.add(X + CP.x + fx, iy + 1, Z + CP.z + fz, Math.random() * 30 - 15, 40, 20, 0.5, '#6a3212', 10);
       },
-      result() { const m = G().marks; return { total: score([m.amt, m.amt, m.tamp, m.pull, m.cover]), miss: !m.amt ? (G().off > 0 ? 'much' : 'less') : !m.pull ? 'pull' : !m.cover ? 'cover' : null }; },
+      result() { const m = G().marks; return { total: score([m.amt, m.amt, m.tamp, m.cover]), miss: !m.amt ? (G().off > 0 ? 'much' : 'less') : !m.cover ? 'cover' : !m.tamp ? 'tamp' : null }; },
     };
   })();
   Object.assign(rigs, { turk, lever }); return rigs;
