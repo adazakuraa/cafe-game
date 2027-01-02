@@ -55,7 +55,7 @@ export function flow(s, dt) {
   /* 器が満ちるほど、残った空気の柱が短くなって高く響く */
   const air = (h) => 340000 / (4 * (h + 22)) / 2;
   const hf = air(130 * (1 - 0.66 * clamp(s.potFill))), cf = air(95 * (1 - 0.85 * clamp(s.cupFill)));
-  if (loops.hot) { level('hot', s.hot * 0.55); glide(loops.hot.nodes[0].frequency, hf); level('cup', s.cup * 0.55); glide(loops.cup.nodes[0].frequency, cf); level('boil', s.boil * 0.55, 0.3); }
+  if (loops.hot) { level('hot', s.hot * 0.55); glide(loops.hot.nodes[0].frequency, hf); level('cup', s.cup * 0.48); glide(loops.cup.nodes[0].frequency, cf); level('boil', s.boil * 0.55, 0.3); }
   if (R() < s.hot * dt * 26) bubble(hf * (0.8 + R() * 1.5), 0.012 + R() * 0.03);
   if (R() < s.cup * dt * 24) bubble(cf * (0.8 + R() * 1.4), 0.015 + R() * 0.035);
   const p = clamp(s.press); level('mesh', p * 0.1, 0.04); level('squash', p * 0.6, 0.05); if (loops.mesh) glide(loops.mesh.nodes[0].frequency, 500 + p * 700);

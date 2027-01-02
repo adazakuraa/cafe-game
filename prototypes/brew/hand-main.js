@@ -89,11 +89,11 @@ function drag(p) {
   if (G.step === 'mill' && ptr.last !== null && G.ground < 1) {
     const a = millAngle(p); let d = a - ptr.last; d = Math.atan2(Math.sin(d), Math.cos(d)); ptr.last = a; G.aim = a;
     const t = Math.abs(d) / 6.283; if (G.turns < 0.05 && G.turns + t >= 0.05) { G.turns += t; controls(); } else G.turns += t;
-    G.rot += t; G.crank += t; G.ground = clamp(G.turns / 6);
+    G.rot += t; G.crank += t; G.ground = clamp(G.turns / 4);
     G.crunch = (G.crunch || 0) + t * (34 + G.grind * 12) * (1 - G.ground * 0.6); while (G.crunch > 1) { G.crunch -= 0.5 + Math.random(); crack(G.grind); }
     if (G.rot >= 1) { const dt = T - G.rotT; G.rot -= 1; G.rotT = T; const q = project(MILL.x, 100, MILL.z);
       if (dt < 0.33) { G.hotTurns++; pop('速すぎ! 豆が焼ける', q.x, q.y - 26, '#ff9c7a', 11); face('surprise', 0.8); } else if (dt < 1.05) { G.nice++; hit('bell', 880 * 2 ** (G.nice / 6), 0.022); pop(G.nice > 1 ? `いい調子 ×${G.nice}` : 'いい調子', q.x, q.y - 26); for (let i = 0; i < 3; i++) puffs.push({ x: q.x + Math.random() * 40 - 20, y: q.y, vx: 0, vy: -24, l: 1, c: 'aroma' }); } else pop('ゆっくり', q.x, q.y - 26, '#d9c9a4', 9); }
-    if (G.ground >= 1) { mark('mill', G.nice >= 4 && !G.hotTurns ? 2 : G.nice >= 2 ? 1 : 0, '挽き'); G.time = 0; }
+    if (G.ground >= 1) { mark('mill', G.nice >= 3 && !G.hotTurns ? 2 : G.nice >= 2 ? 1 : 0, '挽き'); G.time = 0; }
   }
   if (G.step === 'pour') { const [dx, dz, d] = potPoint(p); G.px = PRESS.x + dx; G.pz = PRESS.z + dz; if (!G.pouring && d < 46 && G.time > 0.5 && !G.done) { G.pouring = true; if (G.tempAt === null) { G.tempAt = 2 - third(G.temp); } } }
   if (G.step === 'serve' && !G.done) { const d = Math.max(0, p.y - ptr.y0); G.tiltT = d < 14 ? (d / 14) * 0.62 : Math.min(1.45, 0.62 + ((d - 14) / 90) * 0.83); }
@@ -156,6 +156,9 @@ function dial(x, y, v, names, want, title) {
 }
 function overlay() {
   const s = G.step;
+  /* 注ぐ間はマグのまわりだけ明るく残す */
+  G.spot = clamp((G.spot || 0) + (s === 'serve' ? 0.05 : -1));
+  if (G.spot > 0) { const q = project(MUG.x, 34, MUG.z), v = g.createRadialGradient(q.x, q.y, 48, q.x, q.y, 135); v.addColorStop(0, 'rgba(16,8,5,0)'); v.addColorStop(1, `rgba(16,8,5,${0.72 * G.spot})`); g.fillStyle = v; g.fillRect(0, 0, VW, VH); }
   if (s === 'bean' && G.bean === null) JARS.forEach((j, i) => { const q = project(j.position.x, 0, j.position.z + 30); txt(NAMES.bean[i], q.x, q.y + 6, '#fff1b0', 11); });
   if (s === 'mill') {
     const q = project(MILL.x, MILL.h + 6, MILL.z); g.fillStyle = '#1c0d07c0'; g.fillRect(36, 208, 120, 6); g.fillStyle = '#d9a94e'; g.fillRect(36, 208, 120 * G.ground, 6); txt(G.ground >= 1 ? '挽き終わり' : '豆がなくなるまで', 96, 203, '#efe4c8', 9);

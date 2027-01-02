@@ -24,7 +24,7 @@ const clothTex = tex(256, 256, (g) => {
   for (let i = 0; i < 256; i += 3) { g.fillStyle = i % 2 ? '#0000000c' : '#ffffff14'; g.fillRect(i, 0, 1, 256); g.fillRect(0, i, 256, 1); }
   g.fillStyle = '#3c5470'; for (const d of [14, 22]) { g.fillRect(0, d, 256, d === 14 ? 5 : 2); g.fillRect(0, 256 - d - 4, 256, d === 14 ? 5 : 2); }
 });
-const cloth = mesh(new THREE.BoxGeometry(190, 0.8, 120), std(0xffffff, { map: clothTex, roughness: 1 }), 52, 0.4, 14);
+const cloth = mesh(new THREE.BoxGeometry(232, 0.8, 120), std(0xffffff, { map: clothTex, roughness: 1 }), 31, 0.4, 14);
 root.add(cloth);
 
 /* ── 豆の瓶 ── */
@@ -111,7 +111,7 @@ export function setGuest(canvas) {
 /* ── カメラ ── */
 const VIEWS = {
   bean: [[-118, 30, -4], 500, 42], mill: [[-112, 46, 52], 340, 52], pour: [[42, 50, -14], 430, 44],
-  press: [[66, 92, 0], 500, 26], serve: [[22, 52, 14], 380, 42], end: [[-24, 34, 0], 520, 20],
+  press: [[66, 92, 0], 500, 26], serve: [[-21, 46, 20], 330, 50], end: [[-24, 34, 0], 520, 20],
 };
 const cam = { t: new THREE.Vector3(...VIEWS.bean[0]), d: VIEWS.bean[1], p: VIEWS.bean[2] };
 camera.fov = 24; camera.aspect = VW / VH; camera.near = 50; camera.far = 2000;
@@ -134,11 +134,12 @@ export function pick(sx, sy, y) {
 }
 
 /* ── 傾けたプレス:口の位置と水面の高さから、こぼれ出る勢いが決まる ── */
+let restX = PRESS.x; // 注ぐ前はマグのすぐ横に寄せる
 export function tiltPose(theta, water) {
   const c = Math.cos(theta), s = Math.sin(theta), k = THREE.MathUtils.smoothstep(theta, 0, 0.5);
   /* 口(-30,100)がマグの真上に来るように持ち上げる */
   const lipX = -30 * c - 100 * s, lipY = -30 * s + 100 * c;
-  const x = THREE.MathUtils.lerp(PRESS.x, MUG.x + 6 - lipX, k), y = THREE.MathUtils.lerp(0, 70 - lipY, k), z = THREE.MathUtils.lerp(PRESS.z, MUG.z, k);
+  const x = THREE.MathUtils.lerp(restX, MUG.x + 13 - lipX, k), y = THREE.MathUtils.lerp(0, 76 - lipY, k), z = THREE.MathUtils.lerp(PRESS.z, MUG.z, k);
   const surf = y + water * c, lip = y + lipY;
   return { x, y, z, surf: Math.min(surf, lip + 3), lip, over: surf - lip, lipX: x + lipX };
 }
@@ -191,6 +192,7 @@ export function render(G, dt, t) {
   if (wasHot && !G.pouring) for (let n = 0; n < 3; n++) setTimeout(() => drops.add(tip0.x, tip0.y - 2, tip0.z, 0, 0, 0, 1.15 - n * 0.2, '#dcecee', lastSurf, () => { brew.slosh.amp = Math.max(brew.slosh.amp, 0.4); events.drip?.(); }), 130 + n * 210);
   wasHot = G.pouring; tip0.copy(tip); lastSurf = surfaceY;
   /* プレス */
+  restX += ((ss === 'serve' ? 38 : PRESS.x) - restX) * (ss === 'bean' ? 1 : 0.1);
   const vol_ = G.pot === null ? surfaceY : G.pot, pose = tiltPose(G.tilt, vol_);
   press.position.set(pose.x, pose.y, pose.z); press.rotation.z = G.tilt;
   const c = COL[G.bean ?? 1], ax = pose.x - vol_ * Math.sin(G.tilt);

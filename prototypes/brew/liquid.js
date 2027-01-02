@@ -34,7 +34,7 @@ export function liquid(R, bottom, top) {
       c=mix(c,thin*1.1+body*.3,smoothstep(.13,0.,edge)*.75);    /* 浅い淵は琥珀に透ける */
       vec3 rf=reflect(-V,N); float fr=.03+.97*pow(1.-max(dot(N,V),0.),5.);
       float win=smoothstep(.1,.0,abs(rf.x+.22)-.16)*smoothstep(.08,.0,abs(rf.z+.42)-.2)*(1.-smoothstep(.018,.0,abs(rf.x+.22))*.8);
-      c+=vec3(.95,.72,.46)*win*(.2+fr*2.)+mix(vec3(.1,.05,.03),vec3(.55,.42,.32),smoothstep(-.1,.9,rf.y))*fr*1.4;
+      c+=vec3(.95,.72,.46)*win*(.07+fr*1.2)+mix(vec3(.1,.05,.03),vec3(.55,.42,.32),smoothstep(-.1,.9,rf.y))*fr*1.4;
       c+=vec3(1.,.9,.75)*pow(max(dot(rf,normalize(vec3(-.45,.72,.53))),0.),90.)*.8;
       /* 泡:淵に集まり、落ちた所のまわりにも湧く */
       vec2 b=cell(p.xz*.55+vec2(h*.2)), b2=cell(p.xz*1.15+5.);
