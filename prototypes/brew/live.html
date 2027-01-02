@@ -2,163 +2,42 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>手で淹れるプレス</title>
-<meta name="claude:search" content="フレンチプレスで珈琲を手で淹れる小さなゲーム。豆をミルで挽き、湯を注ぎ、泡を混ぜ、押し下げる。操作のたびに香りの言葉が変わるので、客の言葉が指す味を狙う。最後はマグカップの線にぴたりと注ぐ。">
+<title>一杯を淹れる</title>
+<meta name="claude:search" content="喫茶店の店員の目線で、客の好みに合わせてフレンチプレスの珈琲を淹れるゲーム。豆を選び、箱型の手挽きミルを回し、湯を粉にかけ、匙で泡をくずし、押し下げて、傾けて陶器のマグに注ぐ。ドット絵寄りの見た目。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--ink:#2c1e18;--paper:#efe4c8;--wood:#33201a;--brass:#c39447}
 *{box-sizing:border-box}
-html,body{margin:0;background:#1c120f;color:var(--paper);font-family:'Hiragino Sans','Noto Sans JP',sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-main{max-width:440px;margin:0 auto;padding:8px 10px 24px;background:var(--wood);min-height:100vh}
-button{font:inherit;font-weight:700;color:var(--paper);background:#6b3f28;border:1.5px solid var(--brass);cursor:pointer;touch-action:none}
-.order{margin:0 0 6px;padding:8px 12px;background:var(--paper);color:var(--ink);border-radius:4px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px #8a6a3f;font-size:14px;line-height:1.6;min-height:60px}
-.order b{color:#6e2f5c;margin-right:6px}
-.stage{position:relative;border:2px solid var(--brass);border-radius:6px;overflow:hidden;line-height:0;aspect-ratio:192/200}
-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#result{position:absolute;inset:auto 8px 8px;padding:10px 12px;background:rgba(44,30,24,.95);border:1.5px solid var(--brass);border-radius:6px;line-height:1.6;font-size:14px}
-#result[hidden]{display:none}
-#result strong{font-size:20px;color:#f0c46a}
-#hint{min-height:3em;margin:6px 2px;font-size:14px;line-height:1.5;text-align:center}
-#act{display:block;width:100%;min-height:60px;border-radius:30px;font-size:17px}
-#act:disabled{opacity:.35}
-p.note{font-size:12px;line-height:1.7;opacity:.85}
+html,body{margin:0;background:#1c120f;color:var(--paper);font-family:'Hiragino Sans','Noto Sans JP',sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+main{max-width:430px;margin:0 auto;padding:8px 10px 20px;background:var(--wood);min-height:100vh}
+.order{display:flex;gap:10px;align-items:center;margin:0 0 6px;padding:7px 10px;background:var(--paper);color:var(--ink);border-radius:4px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px #8a6a3f}
+#face{width:60px;height:60px;flex:none;image-rendering:pixelated;background:#8c7450;border:2px solid #8a6a3f;border-radius:4px}
+#words{font-size:15px;line-height:1.55}
+#words small{color:#6b4a34}
+.stage{position:relative;border:2px solid var(--brass);border-radius:6px;overflow:hidden;aspect-ratio:192/224;background:#1c120f}
+canvas.v{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#hint{min-height:2.9em;margin:7px 2px 5px;font-size:14px;line-height:1.45;text-align:center}
+#controls{min-height:54px;display:flex;gap:6px}
+#controls button{flex:1;min-height:52px;font:inherit;font-size:15px;font-weight:700;color:var(--paper);background:#6b3f28;border:1.5px solid var(--brass);border-radius:26px;cursor:pointer;touch-action:manipulation}
+#controls button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#controls button:focus-visible{outline:3px solid #f0c46a}
+.memo{font-size:12px;line-height:1.7;margin:8px 0 0;padding:6px 10px;border-left:3px solid var(--brass);color:#d9c9a4}
+#card{position:absolute;inset:auto 6px 6px;padding:8px 12px;background:rgba(36,22,17,.94);border:1.5px solid var(--brass);border-radius:6px;font-size:13px;line-height:1.55}
+#card[hidden]{display:none}
+#card strong{font-size:20px;color:#f0c46a}
+#card ul{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 12px;font-size:12px}
+#card i{font-style:normal;float:right;color:#f0c46a}
 </style>
 </head>
 <body>
 <main>
-<div class="order" id="order"></div>
-<div class="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="c" width="768" height="800" aria-label="淹れる手元"></canvas><div id="result" hidden></div></div>
-<p id="hint" aria-live="polite"></p>
-<button id="act"></button>
-<p class="note">客の言葉に合う味を目指します。画面の上の「香り」が、手を動かすたびに変わります。</p>
+<div class="order"><canvas id="face" width="48" height="48" aria-hidden="true"></canvas><div id="words"></div></div>
+<div class="stage"><canvas class="v" id="gl" aria-hidden="true"></canvas><canvas class="v" id="c" width="768" height="896" aria-label="カウンターの手元"></canvas><div id="card" hidden></div></div>
+<p id="hint" aria-live="polite">準備中</p>
+<div id="controls"></div>
+<p class="memo">手帖:重い → 細かく・長く / 軽い → 粗く・短く<br>苦い → 深煎り・熱め / 酸味 → 浅煎り・ぬるめ</p>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
-<script>
-'use strict';
-let T=0;
-/* ───── 音 ───── */
-let ac,soundOn=true;
-function tone(f,d=.08,type='sine',v=.08,slide=1){if(!soundOn||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*slide,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
-let noise;
-function hiss(d=.1,f=1800,v=.05){if(!soundOn||!ac)return;if(!noise){noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;s.buffer=noise;q.type='bandpass';q.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(q).connect(g).connect(ac.destination);s.start(t,Math.random()*.5,d)}
-const drip=()=>tone(900+Math.random()*200,.07,'sine',.09,1.8);
-const chime=()=>[660,880,1320].forEach((f,i)=>setTimeout(()=>tone(f,.25,'triangle',.07),i*80));
-const every={};function now_(k,s){if(T-(every[k]||0)>s){every[k]=T;return true}return false}
-
-
-const ORDERS=[
- {who:'バルド',c:'#2c4763',o:'雨の日みたいに、重たいのを。苦くて結構。',g:[.8,.8]},
- {who:'テオ',c:'#47602c',o:'目の覚める、明るいのを。さらっと飲めるやつ。',g:[.16,.22]},
- {who:'テオ',c:'#47602c',o:'果物っぽさを、じっくり濃く引き出してほしいです。',g:[.28,.76]},
- {who:'バルド',c:'#2c4763',o:'苦いのは要るが、重いのは困る。',g:[.78,.3]},
- {who:'ユノ',c:'#6e2f5c',o:'どこにも寄らない、いつもの一杯を。',g:[.52,.53]}];
-const BEANS=[['浅煎り',.27,.36],['中煎り',.45,.45],['深煎り',.65,.55]];
-const COL=['#8a4a1c','#57260e','#2a1006'];
-const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
-const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
-const mix=(a,b,t)=>{const p=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),A=p(a),B=p(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*clamp(t)).toString(16).padStart(2,'0')).join('')};
-const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
-const E=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,6.3);g.fill()};
-const txt=(s,x,y,c='#efe4c8',size=9,al='center')=>{g.font=`bold ${size}px sans-serif`;g.textAlign=al;g.lineWidth=2.5;g.strokeStyle='#1c0d07';g.strokeText(s,x,y);g.fillStyle=c;g.fillText(s,x,y)};
-const use=(k,id,p)=>window.stage.use(k,id,p);
-
-function wake(){if(!ac)try{ac=new AudioContext()}catch{}ac?.resume?.()}
-let oi=0,S,down=false,last=null,held=false,parts=[],shake=0,prev;
-function start(){S={step:'bean',bean:1,grind:0,turns:0,speed:0,aroma:0,mud:0,temp:1,water:0,wait:0,tempAt:null,steep:0,stir:0,plunge:0,v:0,moved:0,angle:-1.57,spoon:96,serve:0,flow:0,perfect:null,shown:null,time:0,said:''};
- const o=ORDERS[oi];$('order').innerHTML=`<b style="color:${o.c}">${o.who}</b>「${o.o}」`;$('result').hidden=true;ui()}
-/* 味 = 豆 + 挽き + 湯の温度 + 湯の量 + 浸す時間 + 混ぜ */
-function taste(){const[,bx,by]=BEANS[S.bean];let x=bx,y=by;
- if(S.turns>0){x+=.24*(S.grind-.45);y+=.3*(S.grind-.45)}
- if(S.tempAt!==null){x+=.42*(S.tempAt-.65);if(S.water>.1)y-=(S.water-.75)*.75;x+=.018*S.steep-.1;y+=.024*S.steep-.12;y+=Math.min(S.stir,2.5)*.06}
- return[clamp(x),clamp(y)]}
-/* 今の味を、香りの言葉で知らせる */
-const sense=()=>{const[x,y]=taste();return[x<.2?'すっぱい':x<.4?'明るい酸味':x<.6?'まろやか':x<.8?'ほろ苦い':'苦い',y<.2?'とても軽い':y<.4?'軽やか':y<.6?'ほどよいコク':y<.8?'どっしり':'とろりと重い'].join('・')};
-const STEPS={
- bean:['豆の瓶をタッチして選ぶ。点の出発地が決まる','この豆にする'],
- grind:['車輪を指で回して挽く。ほどよい速さだと香り✦が立つ。下の目盛りで止め時を決める。粗いほど軽く酸味寄り、細かいほど苦く重い','ここで止める'],
- pour:['長押しで湯を注ぐ。すぐ注ぐと熱くて苦め、少し待つと穏やかで酸味寄り。線より多いと軽くなる','おして注ぐ'],
- steep:['匙を左右に動かして、浮いた泡の蓋を崩す。混ぜるほどコクが出るが、やりすぎは雑味。浸す時間も味になる','蓋をして押す'],
- plunge:['指を下へ動かして押し下げる。右の速さを緑の中に。速いと粉が舞って雑味。細挽きほど緑が狭い',null],
- serve:['長押しでマグへ。線でぴたり。はなしても少し落ちる','おして注ぐ'],
- end:['','次の客']};
-function ui(){const[h,b]=STEPS[S.step];$('hint').textContent=h;$('act').textContent=b||'指で下へ押す';$('act').disabled=!b}
-function go(step){S.step=step;S.time=0;tone(700,.1,'triangle',.08,1000);navigator.vibrate?.(10);ui()}
-function act(on){held=on;if(!on)return;wake();
- if(S.step==='bean')go('grind');
- else if(S.step==='grind'){if(S.turns>.5)go('pour')}
- else if(S.step==='steep')go('plunge');
- else if(S.step==='end'){oi=(oi+1)%ORDERS.length;start()}}
-function finish(){const p=taste(),q=ORDERS[oi].g,d=Math.hypot(p[0]-q[0],p[1]-q[1]);
- const a=Math.round(clamp(1-Math.max(0,d-.06)/.35)*60),b=Math.round(clamp(S.aroma/2.5)*15),m=Math.round(clamp(S.mud)*25),e=Math.abs(S.serve-.8),f=S.serve>1?0:e<.025?25:e<.06?18:e<.12?9:0;
- const total=Math.max(0,a+b+f-m);S.perfect=f===25;
- const dx=q[0]-p[0],dy=q[1]-p[1],w=[];if(Math.abs(dx)>.08)w.push(dx>0?'もっと苦くても':'もっと酸味があっても');if(Math.abs(dy)>.08)w.push(dy>0?'もっと重くても':'もっと軽くても');
- const line=d<.09&&m<8?'「……これだ。これが飲みたかった」':m>=12?'「味はともかく、雑味があるな」':w.length?`「${w.join('、')}よかった」`:'「悪くない」';
- S.step='end';ui();$('result').hidden=false;
- $('result').innerHTML=`<strong>${total}点</strong> ${ORDERS[oi].who}${line}<br><small>味の近さ ${a}/60　香り ${b}/15　注ぎ ${f}/25　雑味 -${m}</small>`;
- if(total>=80){chime();shake=.25}else tone(300,.3,'triangle',.07,200)}
-const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*192,y:(e.clientY-r.top)/r.height*200}};
-function point(p){
- if(S.step==='bean'){const i=Math.max(0,Math.min(2,Math.floor((p.x-12)/56)));if(i!==S.bean){S.bean=i;tone(500+i*120,.08,'triangle')}}
- if(S.step==='grind'){const a=Math.atan2(p.y-92,p.x-96);S.angle=a;
-  if(last!==null&&S.grind<1){let d=a-last;while(d>Math.PI)d-=6.283;while(d<-Math.PI)d+=6.283;const t=Math.abs(d)/6.283;S.turns+=t;S.speed+=t;S.grind=clamp(S.grind+t*.11);if(now_('gr',.07))hiss(.08,800-S.grind*500,.13)}
-  last=a}
- if(S.step==='steep'){S.spoon=clamp(p.x,76,116);if(last!==null){const t=Math.abs(S.spoon-last)/90;S.stir+=t;if(S.stir>2.5)S.mud+=t*.22;if(t>.02&&now_('st',.14))hiss(.12,700,.08)}last=S.spoon}
- if(S.step==='plunge'){if(last!==null&&p.y>last){const t=(p.y-last)/90;S.plunge=Math.min(1,S.plunge+t);S.moved+=t}last=p.y}}
-const limit=()=>.62-.3*S.grind;
-cv.addEventListener('pointerdown',e=>{wake();down=true;last=null;cv.setPointerCapture(e.pointerId);point(pos(e))});
-cv.addEventListener('pointermove',e=>{if(down)point(pos(e))});
-for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>{down=false;last=null});
-const btn=$('act');
-btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);act(true)});
-for(const t of['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(t,()=>held=false);
-addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();act(true)}});addEventListener('keyup',()=>held=false);
-function update(dt){S.time+=dt;S.speed*=Math.exp(-dt*3);
- if(S.step==='grind'){const rate=S.speed*3;if(rate>2.6){S.mud+=dt*.16;parts.push({x:96+Math.random()*30-15,y:92,vy:-25,l:.6,c:'smoke'})}else if(rate>.6){S.aroma+=dt;if(now_('ar',.25))parts.push({x:96+Math.random()*40-20,y:96,vy:-18,l:1,c:'aroma'})}}
- if(S.step==='pour'){S.temp=Math.max(.15,S.temp-dt*.085);
-  if(held){if(S.tempAt===null)S.tempAt=S.temp;S.water=Math.min(1,S.water+dt*.3);S.wait=0;if(now_('pr',.07))hiss(.1,1200+S.water*1800,.06)}else if(S.water>.2){S.wait+=dt;if(S.wait>.9)go('steep')}
-  if(S.water>=1)go('steep')}
- if(S.step==='steep'||S.step==='plunge'){S.steep=Math.min(12,S.steep+dt);if(now_('tk',1))tone(500,.03,'square',.02);if(S.steep>=12)S.mud+=dt*.06}
- if(S.step==='plunge'){const k=1-Math.exp(-dt*7);S.v+=(S.moved/dt-S.v)*k;S.moved=0;
-  if(S.v>limit()){S.mud+=dt*(S.v-limit())*.7;shake=.08;if(now_('bu',.1))hiss(.12,300,.14);parts.push({x:70+Math.random()*52,y:70,vy:-30,l:.5,c:'smoke'})}
-  else if(S.v>.03&&now_('pl',.14))hiss(.16,500,.05);
-  if(S.plunge>=.995)go('serve')}
- if(S.step==='serve'){if(held)S.flow=Math.min(1,Math.max(.3,S.flow+dt*.9));else S.flow*=Math.exp(-dt/.14);
-  S.serve+=S.flow*dt*.36;if(S.flow>.05&&now_('sv',.05))tone(240+S.serve*800,.08,'sine',.05);
-  if(S.serve>1.03||(!held&&S.serve>.05&&S.flow<.05))finish()}}
-function draw(){window.stage.begin(0);g.setTransform(4,0,0,4,0,0);g.clearRect(0,0,192,200);
- if(shake>0){g.translate(Math.random()*3-1.5,Math.random()*3-1.5)}
- const s=S.step,col=COL[S.bean],brew=mix('#c08a50',col,.25+S.steep/14);
- const overlay=[];
- if(s==='bean')for(let i=0;i<3;i++){const x=40+i*56,on=S.bean===i;use('jar',i,{x,y:on?144:152,z:on?14:0});overlay.push(()=>txt(BEANS[i][0],x,174,on?'#fff1b0':'#e8d2a8',10))}
- if(s==='grind'){use('wheelmill',0,{angle:S.angle,fine:S.grind,col});overlay.push(()=>{
-   const z=S.grind<.33?0:S.grind<.67?1:2;['粗挽き','中挽き','細挽き'].forEach((n,i)=>{R(27+i*46,174,45,7,i===z&&S.turns>.5?'#d9a94e':'#000a');txt(n,49+i*46,192,i===z&&S.turns>.5?'#fff1b0':'#b89a72',9)});
-   R(27+S.grind*136,171,2,13,'#fff');
-   if(S.speed*3>2.6)txt('速すぎて熱を持つ!',96,30,'#ff9c7a',11);if(S.grind>=1)txt('挽ききった',96,30,'#fff1b0',11)})}
- if(s==='pour'){use('press',0,{water:S.water,col:brew,crust:S.water*14,push:null});use('kettle',0,{x:140,y:held?40:58,z:0});
-   if(held){use('stream',0,{x:103,y:9+(held?0:18),len:Math.max(4,139-S.water*86),w:1.6,col:'#cfeef5',t:S.time})}
-   else if(now_('ks',.06+(1-S.temp)*.7))parts.push({x:104,y:32,vy:-22,l:.9,c:'steam'});
-   overlay.push(()=>{const y=148-.75*86;g.setLineDash([3,3]);g.strokeStyle='#b9f08c';g.beginPath();g.moveTo(56,y);g.lineTo(136,y);g.stroke();g.setLineDash([]);
-    R(14,60,6,88,'#000a');R(15,61+86*(1-S.temp),4,86*S.temp,mix('#6aa0ff','#ff6a3a',S.temp));txt('湯の熱さ',18,158,'#efe4c8',8)})}
- if(s==='steep'||s==='plunge'){use('press',0,{water:S.water,col:brew,crust:s==='steep'?Math.max(1,13-S.stir*5):2,push:s==='plunge'?S.plunge:null});
-   if(s==='steep'){const y=148-S.water*86;use('spoon',0,{x:S.spoon,y:y+7,z:6,tilt:(96-S.spoon)/90})}
-   if(s==='steep'&&now_('ss',.3))parts.push({x:80+Math.random()*32,y:46,vy:-14,l:1,c:'steam'});
-   overlay.push(()=>{txt(`${S.steep.toFixed(1)}秒`,24,110,S.steep>10?'#ff9c7a':'#efe4c8',11);
-    if(s==='steep')txt(S.stir<.5?'← 匙で混ぜる →':S.stir<2.5?'コクが出てきた':'かき回しすぎ!',96,172,S.stir>2.5?'#ff9c7a':'#fff1b0',10);
-    else{const max=1.2,lim=limit(),fast=S.v>lim;R(164,54,9,96,'#000a');R(165.5,150-96*lim/max,6,96*lim/max,'#8fd46a');R(165.5,54,6,96*(1-lim/max),'#c0503a');R(160,149-96*Math.min(1,S.v/max),17,2.5,'#fff');txt('速さ',168,162,'#efe4c8',9);
-     txt(fast?'速すぎ!':'↓ 押し下げる',96,172,fast?'#ff9c7a':'#fff1b0',fast?13:10)}})}
- if(s==='serve'||s==='end'){const mx=s==='end'?96:132,level=Math.min(1,S.serve);
-   if(s==='serve'){use('press',0,{x:40,water:S.water*(1-level*.5),col:brew,crust:2,push:1});if(S.flow>.05)use('stream',0,{x:mx,y:62,len:Math.max(4,86-level*55),w:.5+S.flow*2.4,col:brew,t:S.time})}
-   use('mug',0,{x:mx,y:152,fill:level,col:brew,target:s==='serve'});
-   if(now_('ev',.2))parts.push({x:mx,y:86,vy:-18,l:1.2,c:'steam'})}
- window.stage.end();
- overlay.forEach(f=>f());
- if(S.step!=='end'&&S.step!=='serve')txt(`香り:${sense()}`,96,13,'#fff1b0',9);
- for(const p of parts){if(p.c==='aroma')txt('✦',p.x,p.y,'#ffd76a',7);else{const r=10-p.l*4,q=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r),c=p.c==='smoke'?'90,80,75':'255,250,240';q.addColorStop(0,`rgba(${c},${Math.min(.35,p.l*.3)})`);q.addColorStop(1,`rgba(${c},0)`);E(p.x,p.y,r,q)}}
-}
-function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;T+=dt;
- update(dt);if(shake>0)shake-=dt;parts=parts.filter(p=>(p.l-=dt)>0);parts.forEach(p=>p.y+=p.vy*dt);draw();requestAnimationFrame(frame)}
-addEventListener('stage-ready',()=>{start();requestAnimationFrame(t=>{prev=t;frame(t)})},{once:true});
-</script>
-<script type="module" src="./stage3d.js" onerror="document.getElementById('hint').textContent='描画を読み込めませんでした'"></script>
+<script type="module" src="./hand-main.js" onerror="document.getElementById('hint').textContent='読み込めませんでした'"></script>
 </body>
 </html>

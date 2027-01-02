@@ -534,6 +534,7 @@ const post = new THREE.ShaderMaterial({
     }`,
 });
 const postScene = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
+postScene.children[0].frustumCulled = false; // 視点によって仕上げの板が省かれないように
 function resize() {
   renderer.setSize(size.w, size.h, false);
   target.setSize(size.w, size.h);
@@ -565,5 +566,8 @@ export const stage = {
     renderer.render(postScene, camera);
   },
 };
+/* 別の視点や場面を組むときに使う部品 */
+export const kit = { THREE, scene, camera, renderer, key, warm, table, wall, MAKE, W, std, china, gold, brass, steel, darkWood, knobWood, glassMat, liquidMat, mesh, group, lathe, cyl, ring, liquid, glow, beanGeo, beans, grounds, tex, rnd, ROAST,
+  setSize(w, h) { DOTS.w = w; DOTS.h = h; resize(); }, post };
 window.stage = stage;
 dispatchEvent(new Event('stage-ready'));
