@@ -1,19 +1,11 @@
 import './style.css';
-import { drawGuest, type GuestId } from './art/figures';
-import { createCafe, times, type TimeId } from './scene/cafe';
-import { guests } from './data/guests';
+import type { GuestId } from './art/figures';
+import { createCafe } from './scene/cafe';
 import { createStory, type View } from './story';
 import { coming, going, opening, waitingFor } from './data/story';
 import { play } from './sound';
 import { createCurtain, createTitle } from './title';
 
-const state: { time: TimeId; guest: GuestId; node: string } = { time: 'evening', guest: 'yuno', node: 'start' };
-const looks = {
-  full: '光と影', sharp: 'ぼけなし', old: '今まで',
-};
-let look: keyof typeof looks = 'full';
-/** 物語の試作と、人物の見本のどちらを出しているか */
-let mode: 'story' | 'sample' = 'story';
 let picked: string[] = [];
 let view: View | undefined;
 
@@ -21,20 +13,14 @@ const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
   <div class="stage">
     <canvas role="img"></canvas>
-    <button type="button" class="toggle sample" aria-expanded="false">見本</button>
     <button type="button" class="toggle pocket" aria-expanded="false">手帳</button>
-    <div class="status" hidden></div>
+    <div class="status"></div>
     <div class="plate" aria-hidden="true" hidden><span></span><span></span></div>
-  </div>
-  <div class="panel" hidden>
-    <div class="switch modes" role="group" aria-label="内容"></div>
-    <div class="switch times" role="group" aria-label="時間帯"></div>
-    <div class="switch looks" role="group" aria-label="見た目の比較"></div>
-    <div class="roster" role="group" aria-label="客"></div>
   </div>
   <div class="panel notebook" hidden>
     <ul class="memo"></ul>
     <button type="button" class="tell" hidden></button>
+    <button type="button" class="home">タイトルへ</button>
   </div>
   <div class="talk">
     <div class="box" aria-live="polite"><div class="name"></div><p class="line"></p></div>
@@ -58,89 +44,6 @@ try {
   cafe = createCafe(canvas);
 } catch {
   canvas.replaceWith(Object.assign(document.createElement('p'), { className: 'nogl', textContent: 'この端末では店内を表示できません(WebGLが必要です)。' }));
-}
-
-/** 手帳に書いた話(客ごと)と、済んだ出来事。端末に保存できれば続きから。 */
-const saved: { notes: GuestId[]; done: GuestId[] } = { notes: [], done: [] };
-try {
-  Object.assign(saved, JSON.parse(localStorage.getItem('cafe-sample') ?? '{}'));
-} catch { /* 保存できない場所では、開いている間だけ覚える */ }
-function remember(list: GuestId[], id: GuestId): void {
-  if (list.includes(id)) return;
-  list.push(id);
-  try { localStorage.setItem('cafe-sample', JSON.stringify(saved)); } catch { /* 同上 */ }
-}
-const ready = (id: GuestId) => !saved.done.includes(id) && saved.notes.includes(guests[id].event.need);
-
-/** 客の一覧。顔を押すと、その客がカウンターに座る。 */
-const ids: GuestId[] = ['yuno', 'theo', 'bald', ...(Object.keys(guests) as GuestId[]).filter((id) => !['yuno', 'theo', 'bald'].includes(id))];
-const roster = $<HTMLElement>('.roster');
-roster.replaceChildren(...ids.map((id) => {
-  const b = button('', false, () => { state.guest = id; state.node = 'start'; render(); });
-  b.dataset.id = id;
-  const portrait = document.createElement('canvas');
-  portrait.width = 72;
-  portrait.height = 80;
-  portrait.getContext('2d')!.drawImage(drawGuest(id, 'normal'), 12, 0, 72, 80, 0, 0, 72, 80);
-  const label = document.createElement('span');
-  label.textContent = guests[id].name;
-  b.append(portrait, label);
-  return b;
-}));
-
-function render(): void {
-  $('.modes').replaceChildren(
-    button('物語の試作', mode === 'story', () => { mode = 'story'; picked = []; settle(); story.refresh(); }),
-    button('人物の見本', mode === 'sample', () => { mode = 'sample'; settle(); render(); }),
-    button('試作を最初から', null, () => { mode = 'story'; closeSheets(); settle(); story.restart(); }),
-    button('タイトルへ', null, () => { closeSheets(); void curtain(() => { settle(); mode = 'story'; title.open(); }); }));
-  for (const el of [$<HTMLElement>('.times'), roster]) el.hidden = mode === 'story';
-  $<HTMLElement>('.status').hidden = mode !== 'story';
-  if (mode === 'story') return renderStory();
-  $<HTMLElement>('.tell').hidden = true;
-  cafe?.setMap(null);
-  cafe?.lights(true, true);
-  cafe?.curtains(true, true);
-  const guest = guests[state.guest];
-  const node = guest.nodes[state.node];
-  cafe?.setTime(state.time);
-  cafe?.setLight(look !== 'old', look === 'full');
-  cafe?.setGuest(state.guest, node.expr);
-  canvas.setAttribute('aria-label', `カフェの店内、${times[state.time].label}。カウンターの向こうに${guest.name}がいる`);
-
-  $<HTMLElement>('.box').hidden = false;
-  const name = $<HTMLElement>('.name');
-  name.hidden = false;
-  name.textContent = guest.name;
-  name.style.background = guest.color;
-  $('.line').textContent = node.line;
-
-  $('.times').replaceChildren(...(Object.keys(times) as TimeId[]).map((id) =>
-    button(times[id].label, id === state.time, () => { state.time = id; render(); })));
-  $('.looks').replaceChildren(...(Object.keys(looks) as (keyof typeof looks)[]).map((id) =>
-    button(looks[id], id === look, () => { look = id; render(); })));
-  if (node.note) remember(saved.notes, state.guest);
-  if (node.finish) remember(saved.done, state.guest);
-  for (const b of roster.children) {
-    const id = (b as HTMLElement).dataset.id as GuestId;
-    b.setAttribute('aria-pressed', String(id === state.guest));
-    // 印: いま伝える話がある客と、出来事が済んだ客
-    (b as HTMLElement).dataset.mark = saved.done.includes(id) ? '済' : ready(id) ? '話' : '';
-  }
-  const choices = node.choices.filter((c) => !c.need || ready(state.guest));
-  $('.choices').replaceChildren(...choices.map((c) => {
-    const b = button(c.label, null, () => { state.node = c.next; render(); });
-    if (c.need) b.className = 'told';
-    return b;
-  }));
-  $('.choices').classList.toggle('many', choices.length > 2);
-  if (node.note) $('.line').append(Object.assign(document.createElement('small'), { textContent: '手帳に書いた' }));
-
-  $('.memo').replaceChildren(...(saved.notes.length ? saved.notes.map((id) => {
-    const li = document.createElement('li');
-    li.textContent = guests[id].note;
-    return li;
-  }) : [Object.assign(document.createElement('li'), { textContent: 'まだ何も書いていない' })]));
 }
 
 const wait = (ms: number) => new Promise<void>((done) => { const id = setTimeout(done, ms); hurry.push(() => { clearTimeout(id); done(); }); });
@@ -199,10 +102,10 @@ async function present(next: View): Promise<void> {
     if (gone()) return;
   }
   if (next.phase === 'dark') {
-    const dark = () => { setScene(next); cafe?.setGuest(next.guest, 'normal', false); cafe?.lights(false, true); cafe?.curtains(false); lit = false; };
+    const dark = () => { setScene(next); cafe?.setGuest(next.guest, 'normal', false); cafe?.lights(false, true); cafe?.curtains(false, true); lit = false; };
     if (lit) await curtain(() => { if (!gone()) { dark(); narrate(''); } });
     else dark();
-  } else if (!lit) {
+  } else if (!lit && next.phase !== 'closed') {
     lit = true;
     cafe?.lights(true, next.phase !== 'sign');
     if (next.phase === 'sign') {
@@ -219,26 +122,51 @@ async function present(next: View): Promise<void> {
   const justOpened = opens && next.phase !== 'sign';
   opens = next.phase === 'sign';
   if (justOpened) {
-    // 札を見せる → 返す → 「営業中」をしばらく見せる → 静かな店で客を待つ
+    // 札を見せる → 返す → ひと言 → 札を下げて、静かな店で客を待つ
     narrate('');
     plate.className = 'plate';
     plate.hidden = false;
-    await wait(1000);
+    await wait(900);
     if (gone()) return;
     play('sign');
     plate.classList.add('open');
     await wait(900);
     if (gone()) return;
     narrate(opening.opened);
-    play('bell', 0.35);
-    plate.classList.add('shine');
-    await wait(2200);
+    await wait(900);
     if (gone()) return;
+    narrate(waitingFor);
     plate.classList.add('away');
     await wait(400);
     if (gone()) return;
     plate.hidden = true;
     await wait(1800);
+    if (gone()) return;
+  }
+  if (next.phase === 'closed' && lit) {
+    // 札を戻す → カーテンを閉める → 灯りを消す
+    setScene(next);
+    narrate('');
+    plate.className = 'plate open';
+    plate.hidden = false;
+    await wait(900);
+    if (gone()) return;
+    play('sign');
+    plate.classList.remove('open');
+    await wait(1500);
+    if (gone()) return;
+    plate.classList.add('away');
+    await wait(400);
+    if (gone()) return;
+    plate.hidden = true;
+    play('curtain');
+    cafe?.curtains(false);
+    await wait(1600);
+    if (gone()) return;
+    play('lamp');
+    cafe?.lights(false);
+    lit = false;
+    await wait(1200);
     if (gone()) return;
   }
   if (who && seated !== who) {
@@ -263,7 +191,7 @@ async function present(next: View): Promise<void> {
   seated = who;
   busy = false;
   hurry = [];
-  render();
+  renderStory();
 }
 
 /** 時刻、天気、壁の地図 */
@@ -276,20 +204,16 @@ function setScene(v: View): void {
 function renderStory(): void {
   if (!view || busy) return;
   setScene(view);
-  cafe?.setLight(look !== 'old', look === 'full');
   cafe?.setGuest(view.guest, view.expr, !view.empty);
   canvas.setAttribute('aria-label', `カフェの店内。${view.status}`);
 
-  $<HTMLElement>('.box').hidden = false;
   const name = $<HTMLElement>('.name');
   name.hidden = !view.name;
   name.textContent = view.name;
   name.style.background = view.color;
   $('.line').textContent = view.line;
+  $<HTMLElement>('.box').hidden = !view.line;
   if (view.small) $('.line').append(Object.assign(document.createElement('small'), { textContent: view.small }));
-  $('.looks').replaceChildren(...(Object.keys(looks) as (keyof typeof looks)[]).map((id) =>
-    button(looks[id], id === look, () => { look = id; render(); })));
-
   $('.choices').replaceChildren(...view.choices.map(([label, run]) => button(label, null, () => { picked = []; run(); })));
   $('.choices').classList.toggle('many', view.choices.length > 2);
 
@@ -301,7 +225,7 @@ function renderStory(): void {
     if (view!.tell && n.id !== 'original') {
       li.append(button(n.text, picked.includes(n.id), () => {
         picked = picked.includes(n.id) ? picked.filter((x) => x !== n.id) : [...picked, n.id].slice(-2);
-        render();
+        renderStory();
       }));
     } else li.textContent = n.text;
     return li;
@@ -318,25 +242,21 @@ function renderStory(): void {
   };
 }
 
-// 見本の切り替えと手帳。場所を取らないよう重ねて表示し、開くのはどちらか一つ。
-const sheets = [['.sample', '.panel:not(.notebook)'], ['.pocket', '.notebook']].map(([b, p]) =>
-  [$<HTMLButtonElement>(b), $<HTMLElement>(p)] as const);
+// 手帳。場所を取らないよう重ねて表示する
+const pocket = $<HTMLButtonElement>('.pocket'), notebook = $<HTMLElement>('.notebook');
 function closeSheets(): void {
-  for (const [b, p] of sheets) { p.hidden = true; b.setAttribute('aria-expanded', 'false'); }
+  notebook.hidden = true;
+  pocket.setAttribute('aria-expanded', 'false');
 }
-for (const [toggle, panel] of sheets) {
-  toggle.addEventListener('click', () => {
-    const open = panel.hidden;
-    for (const [b, p] of sheets) {
-      p.hidden = p !== panel || !open;
-      b.setAttribute('aria-expanded', String(!p.hidden));
-    }
-  });
-}
+pocket.addEventListener('click', () => {
+  notebook.hidden = !notebook.hidden;
+  pocket.setAttribute('aria-expanded', String(!notebook.hidden));
+});
+$('.home').addEventListener('click', () => { closeSheets(); void curtain(() => { settle(); title.open(); }); });
 
 const story = createStory((next) => {
   view = next;
-  if (mode === 'story') void present(next);
+  void present(next);
 });
 const curtain = createCurtain(app);
 const title = createTitle(app, curtain, {
@@ -346,7 +266,7 @@ const title = createTitle(app, curtain, {
 [...$('.plate').children].forEach((side, i) => { side.textContent = opening.plate[i]; });
 cafe?.setLight(true, true);
 cafe?.lights(false, true);
-cafe?.curtains(false);
+cafe?.curtains(false, true);
 
 // 出入りの途中で画面にふれると、すぐ次へ進む
 app.addEventListener('pointerdown', (e) => {

@@ -16,12 +16,17 @@ export type View = {
   notebook: { id: string; text: string }[];
   tell: ((ids: string[]) => void) | null;
   status: string; time: number; map: text.Outcome | null; empty?: boolean;
-  /** 開店の支度。dark=灯りをつける前、sign=札を返す前 */
-  phase?: 'dark' | 'sign';
+  /** 店の支度。dark=灯りをつける前、sign=開店の前、closing=閉店の前、closed=閉店の演出のあと */
+  phase?: 'dark' | 'sign' | 'closing' | 'closed';
 };
 
-const KEY = 'cafe-story';
-const fresh = (): Saved => ({ day: 0, time: text.OPEN, queue: [...text.days[0]], guest: null, notes: [], heard: [], done: [], outcome: null, met: false, visited: false, reported: false });
+/** 閉店の確認用の版(`vite build --mode closing`)。最後の客が帰る直前から始まり、記録は本編と分ける */
+const TEST = import.meta.env.MODE === 'closing';
+const KEY = TEST ? 'cafe-story-closing' : 'cafe-story';
+const fresh = (): Saved => ({
+  day: 0, time: text.OPEN, queue: [...text.days[0]], guest: null, notes: [], heard: [], done: [], outcome: null, met: false, visited: false, reported: false,
+  ...(TEST ? { time: text.CLOSE - 30, queue: [], guest: 'yuno', met: true, visited: true } : {}),
+});
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 /** 時間を進める。閉店時刻は越えない */
 const pass = (s: { time: number }, minutes: number) => { s.time = Math.min(s.time + minutes, text.CLOSE); };
@@ -29,7 +34,7 @@ const faces = { n: 'normal', s: 'smile', u: 'surprise' } as const;
 
 export function createStory(show: (view: View) => void) {
   let s = fresh();
-  try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* 保存できない場所では、開いている間だけ覚える */ }
+  if (!TEST) try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* 保存できない場所では、開いている間だけ覚える */ }
   let last: View;
 
   /** 続きから始められるのは、客と客の間と、客が座った場面 */
@@ -72,7 +77,7 @@ export function createStory(show: (view: View) => void) {
     const scene = { name: '', empty: true };
     const first = text.days[s.day][0];
     say(first, ['n', text.opening.dark[s.day]], [[text.opening.light, () => {
-      say(first, ['n', text.opening.sign], [[text.opening.open, next]], { ...scene, phase: 'sign' });
+      say(first, ['n', ''], [[text.opening.open, next]], { ...scene, phase: 'sign' });
     }]], { ...scene, phase: 'dark' });
   }
 
@@ -145,28 +150,33 @@ export function createStory(show: (view: View) => void) {
   }
 
   function close(): void {
-    const page = text.handwriting[s.day];
-    const over = s.day >= text.days.length - 1;
     save();
-    const line = over ? '閉店。試作はここまでです。' : `静かになったので、看板を下ろした。${page}`;
-    const choices: View['choices'] = over ? [['はじめから遊び直す', restart]] : [['あしたの店を開ける', () => {
+    const scene = { name: '', empty: true, status: `${s.day + 1}日目　${clock(text.CLOSE)}`, time: text.CLOSE };
+    say(text.days[s.day][0], ['n', ''], [[text.closing.button, closed]], { ...scene, phase: 'closing' });
+  }
+
+  function closed(): void {
+    const over = s.day >= text.days.length - 1;
+    const line = over ? text.closing.last : `${text.closing.done}${text.handwriting[s.day]}`;
+    const choices: View['choices'] = over ? [[text.closing.restart, restart]] : [[text.closing.tomorrow, () => {
       s.day += 1; s.time = text.OPEN; s.queue = [...text.days[s.day]]; s.visited = false;
       save();
       opening();
     }]];
-    say(text.days[s.day][0], ['n', line], choices, { name: '', empty: true, status: `${s.day + 1}日目　閉店`, time: text.CLOSE });
+    say(text.days[s.day][0], ['n', line], choices, { name: '', empty: true, status: `${s.day + 1}日目　閉店`, time: text.CLOSE, phase: 'closed' });
   }
+
+  const start = () => (s.guest ? arrive() : s.time === text.OPEN ? opening() : next());
 
   function restart(): void {
     s = fresh();
     try { localStorage.removeItem(KEY); } catch { /* 同上 */ }
-    opening();
+    start();
   }
 
   return {
-    hasSave: () => { try { return localStorage.getItem(KEY) !== null; } catch { return false; } },
-    start: () => (s.guest ? arrive() : s.time === text.OPEN ? opening() : next()),
-    refresh: () => show(last),
+    hasSave: () => { if (TEST) return false; try { return localStorage.getItem(KEY) !== null; } catch { return false; } },
+    start,
     restart,
   };
 }

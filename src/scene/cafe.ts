@@ -260,7 +260,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
   /** 扉が開いている間の光。0 から 1 */
   let door = 0, doorTo = 0;
   let levelTo = 1;
-  let drapesFrom = -1; // 開き始めた時刻。-1 は動いていない
+  let drapesFrom = -1; // 動き始めた時刻。-1 は動いていない
+  let [drapesStart, drapesTo] = [1, 1];
   const DRAPES_MS = 1300;
 
   new ResizeObserver(() => {
@@ -291,7 +292,7 @@ export function createCafe(canvas: HTMLCanvasElement) {
     }
     if (drapesFrom >= 0) {
       const k = still.matches ? 1 : Math.min(1, Math.max(0, ms - drapesFrom) / DRAPES_MS);
-      drapes = k * k * (3 - 2 * k);
+      drapes = THREE.MathUtils.lerp(drapesStart, drapesTo, k * k * (3 - 2 * k));
       room.curtains(drapes);
       if (k >= 1) drapesFrom = -1;
     }
@@ -336,7 +337,7 @@ export function createCafe(canvas: HTMLCanvasElement) {
     door(open: boolean) { doorTo = open ? 1 : 0; },
     /** カーテン。閉めるときと、途中からのときは、すぐ変える */
     curtains(open: boolean, now = false) {
-      if (open && !now) { drapesFrom = performance.now(); return; }
+      if (!now) { [drapesStart, drapesTo, drapesFrom] = [drapes, open ? 1 : 0, performance.now()]; return; }
       drapesFrom = -1;
       drapes = open ? 1 : 0;
       room.curtains(drapes);

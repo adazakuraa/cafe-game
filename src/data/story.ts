@@ -17,10 +17,17 @@ export const days: string[][] = [
 export const opening = {
   dark: ['朝。店の中は、まだ暗い。', '二日目の朝。店の中は、まだ暗い。', '三日目の朝。店の中は、まだ暗い。'],
   light: '灯りをつける',
-  sign: 'カーテンを開けた。支度はできた。',
   open: '開店する',
   opened: '開店しました。',
   plate: ['準備中', '営業中'],
+};
+/** 一日の終わり。閉店すると、札を戻し、カーテンを閉め、灯りを消す。 */
+export const closing = {
+  button: '閉店する',
+  done: '静かになったので、看板を下ろした。',
+  last: '閉店。試作はここまでです。',
+  tomorrow: 'あしたの店を開ける',
+  restart: 'はじめから遊び直す',
 };
 /** 客の出入りの間に出す一行 */
 export const waitingFor = '……';

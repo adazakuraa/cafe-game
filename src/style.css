@@ -9,17 +9,10 @@ body { display: flex; justify-content: center; font-family: 'Zen Kaku Gothic New
 button { font: inherit; font-weight: 700; cursor: pointer; }
 button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 
-.toggle { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 8px; min-width: 56px; min-height: 40px; border: 1.5px solid var(--brass); border-radius: 20px; background: rgba(44, 30, 24, .75); color: var(--paper); font-size: 13px; }
+.toggle { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 8px; min-width: 56px; min-height: 40px; border: 1.5px solid var(--brass); border-radius: 20px; background: rgba(44, 30, 24, .75); color: var(--paper); font-size: 13px; }
 .panel { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); left: 8px; right: 8px; max-height: 56dvh; overflow-y: auto; z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: rgba(44, 30, 24, .93); border: 1.5px solid var(--brass); border-radius: 8px; }
 .panel[hidden] { display: none; }
-.switch { display: flex; flex-wrap: wrap; gap: 6px; }
-.switch button { flex: 1 0 28%; min-height: 36px; padding: 0 4px; border: 1.5px solid var(--brass); border-radius: 20px; background: transparent; color: var(--paper); font-size: 13px; }
-.switch button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
 
-.roster { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.roster button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border: 1.5px solid #8a6a3f; border-radius: 6px; background: #4a2d20; color: var(--paper); font-size: 12px; }
-.roster button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
-.roster canvas { width: 100%; max-width: 64px; height: auto; image-rendering: pixelated; }
 
 /* 会話欄の高さは決めておき、枠が縮んでも店内の大きさが変わらないようにする */
 .talk { flex: 1 0 auto; min-height: 318px; position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); border-top: 3px solid var(--brass); }
@@ -40,20 +33,17 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
   .choices button { min-height: 44px; font-size: 14px; }
 }
 
-.toggle.pocket { left: auto; right: 8px; }
 .memo { margin: 0; padding: 4px 6px 4px 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.6; }
 .line small { display: block; margin-top: 4px; font: 500 12px 'Zen Kaku Gothic New', sans-serif; color: #7a5a30; }
-.choices button.told { border-color: var(--brass); background: #6a4222; }
 .choices.many { gap: 6px; }
 .choices.many button { min-height: 40px; padding: 4px 16px; font-size: 14px; }
-.roster button { position: relative; }
-.roster button:not([data-mark=''])::after { content: attr(data-mark); position: absolute; top: 2px; right: 2px; padding: 0 3px; border-radius: 3px; background: var(--brass); color: var(--ink); font-size: 10px; }
 
-.status { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; white-space: nowrap; padding: 3px 14px; border: 1.5px solid var(--brass); border-radius: 20px; background: rgba(44, 30, 24, .8); font-size: 13px; font-variant-numeric: tabular-nums; }
-.box[hidden], .status[hidden], .name[hidden], .switch[hidden], .roster[hidden], .tell[hidden] { display: none; }
+.status { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 8px; display: flex; align-items: center; min-height: 40px; white-space: nowrap; padding: 3px 14px; border: 1.5px solid var(--brass); border-radius: 20px; background: rgba(44, 30, 24, .8); font-size: 13px; font-variant-numeric: tabular-nums; }
+.box[hidden], .status[hidden], .name[hidden], .tell[hidden] { display: none; }
 .memo button { width: 100%; text-align: left; font-weight: 500; font-size: 13px; line-height: 1.5; padding: 6px 8px; border: 1.5px solid #8a6a3f; border-radius: 4px; background: #4a2d20; color: var(--paper); }
 .memo button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
 .tell { position: sticky; bottom: 0; flex: none; min-height: 44px; border: 1.5px solid var(--brass); border-radius: 22px; background: var(--brass); color: var(--ink); }
+.home { flex: none; min-height: 40px; border: 0; background: none; color: var(--paper); text-decoration: underline; font-size: 13px; }
 .tell:disabled { background: #4a2d20; color: var(--paper); }
 .memo li:has(button) { list-style: none; margin-left: -14px; }
 
@@ -77,6 +67,8 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 .title dialog { width: min(300px, 86vw); padding: 22px; border: 2px solid var(--brass); border-radius: 6px; background: var(--wood); color: var(--paper); }
 .title dialog[open] { display: grid; gap: 12px; }
 .title dialog::backdrop { background: rgba(10, 4, 2, .6); }
+.title dialog .switch { display: flex; gap: 6px; }
+.title dialog .switch button { flex: 1; }
 .title dialog p { margin: 0; line-height: 1.7; }
 .title dialog > button, .title dialog .switch button { min-height: 44px; border: 1.5px solid var(--brass); border-radius: 4px; background: #4a2d20; color: var(--paper); font-size: 15px; }
 .title dialog .switch button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
@@ -85,13 +77,11 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 .black.on { opacity: 1; pointer-events: auto; }
 
 /* 扉の札。返すと「営業中」になる */
-.plate { pointer-events: none; position: absolute; left: 50%; top: 40%; width: 190px; height: 92px; margin-left: -95px; padding: 0; border: 0; background: none; transform-style: preserve-3d; transform: perspective(700px); transition: transform .9s cubic-bezier(.45, 0, .25, 1.25), opacity .3s; animation: hang .4s ease-out; }
-.plate::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 92px; height: 92px; margin: 0 0 -46px -46px; border: 3px solid #b98d48; border-right: 0; border-bottom: 0; rotate: 45deg; }
-.plate span { position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 3px solid var(--brass); border-radius: 6px; box-shadow: inset 0 0 0 4px #5a3320, inset 0 0 0 5px var(--brass), 0 10px 22px rgba(0, 0, 0, .5); background: #5a3320; color: var(--paper); font: 700 32px 'Kaisei Decol', serif; letter-spacing: .1em; text-indent: .1em; }
+.plate { pointer-events: none; position: absolute; left: 50%; top: 40%; width: 150px; height: 70px; margin-left: -75px; padding: 0; border: 0; background: none; transform-style: preserve-3d; transform: perspective(700px); transition: transform .9s cubic-bezier(.45, 0, .25, 1.25), opacity .3s; animation: hang .4s ease-out; }
+.plate::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 72px; height: 72px; margin: 0 0 -36px -36px; border: 3px solid #b98d48; border-right: 0; border-bottom: 0; rotate: 45deg; }
+.plate span { position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 3px solid var(--brass); border-radius: 6px; box-shadow: inset 0 0 0 4px #5a3320, inset 0 0 0 5px var(--brass), 0 10px 22px rgba(0, 0, 0, .5); background: #5a3320; color: var(--paper); font: 700 24px 'Kaisei Decol', serif; letter-spacing: .1em; text-indent: .1em; }
 .plate span + span { transform: rotateY(180deg); background: var(--paper); color: #8c3a30; box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px #8c3a30, 0 10px 22px rgba(0, 0, 0, .5); }
 .plate.open { transform: perspective(700px) rotateY(180deg); }
-.plate.shine span + span { animation: shine 1.1s ease-out 2; }
-@keyframes shine { 30% { box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px #8c3a30, 0 0 0 5px #ffd98a, 0 0 46px 18px rgba(255, 205, 120, .75); } }
 .plate.away { opacity: 0; }
 @keyframes hang { from { opacity: 0; translate: 0 -16px; } }
 @media (prefers-reduced-motion: reduce) { .plate, .plate span, .black { transition-duration: .01s; animation: none !important; } }
