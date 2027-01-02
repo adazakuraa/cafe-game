@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { drawGuest, type Expr, type GuestId } from '../art/figures';
 import { createPost } from './post';
-import { drawScenery, type SceneryId } from '../art/scenery';
+import { drawPasser, drawStreet, type StreetId } from '../art/street';
+import { buildLamp, lamps, type LampId } from './lamps';
 import { createKit } from './kit';
 import { buildRoom } from './rooms';
 import { radialGlow, toTexture, wood } from './textures';
@@ -41,34 +42,40 @@ export function createCafe(canvas: HTMLCanvasElement) {
   const room = buildRoom(kit);
   scene.add(room.group);
 
-  // 窓の外の景色。遠い絵ほど奥に置き、視点が動くとずれて見える。
-  const viewPlanes = [11, 9.4, 8, 6.9].map((distance, i) => {
+  // 窓の外: 向かいの建物と道路。遠い絵ほど奥に置き、視点が動くとずれて見える。
+  const DISTANCE = [9.2, 7];
+  const outside = (distance: number, material: THREE.Material, width = 2, height = 2) => {
     const k = distance / 6.05; // カメラから壁までを1とした遠さ
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(2 * k, 2 * k),
-      new THREE.MeshBasicMaterial({ color: 0xe6e6e6, transparent: i > 0, depthWrite: i === 0, toneMapped: false }));
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(width * k, height * k), material);
     plane.position.set(0, 2.16 + (1.9 - 2.16) * k, 3.65 - distance);
     scene.add(plane);
     return plane;
-  });
+  };
+  const viewPlanes = DISTANCE.map((distance, i) =>
+    outside(distance, new THREE.MeshBasicMaterial({ color: 0xe0e0e0, transparent: i > 0, depthWrite: i === 0, toneMapped: false })));
+  /** 焦点を外す。一度縮めてから引き伸ばしてぼかす(どのブラウザでも同じになる) */
+  const blurred = (source: HTMLCanvasElement, ratio: number) => {
+    const scaled = (from: HTMLCanvasElement, r: number) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(source.width * r);
+      canvas.height = Math.round(source.height * r);
+      const g = canvas.getContext('2d')!;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(from, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    };
+    const map = toTexture(scaled(scaled(source, ratio), ratio * 2));
+    map.magFilter = map.minFilter = THREE.LinearFilter;
+    return map;
+  };
   const views = new Map<string, THREE.Texture[]>();
-  const viewTextures = (scenery: SceneryId, id: TimeId) => {
-    const key = `${scenery} ${id}`;
-    if (!views.has(key)) views.set(key, drawScenery(scenery, id).map((source) => {
-      // 窓の外は焦点を外す。一度縮めてから引き伸ばしてぼかす(どのブラウザでも同じになる)
-      const scaled = (from: HTMLCanvasElement, size: number) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = size;
-        const g = canvas.getContext('2d')!;
-        g.imageSmoothingQuality = 'high';
-        g.drawImage(from, 0, 0, size, size);
-        return canvas;
-      };
-      const map = toTexture(scaled(scaled(source, 84), 168));
-      map.magFilter = map.minFilter = THREE.LinearFilter;
-      return map;
-    }));
+  const viewTextures = (street: StreetId, id: TimeId) => {
+    const key = `${street} ${id}`;
+    if (!views.has(key)) views.set(key, drawStreet(street, id).map((c) => blurred(c, street === 'frost' ? 0.09 : 0.27)));
     return views.get(key)!;
   };
+  const passer = outside(8, new THREE.MeshBasicMaterial({ map: blurred(drawPasser(), 0.4), transparent: true, opacity: 0.75, depthWrite: false }), 0.3, 0.6);
+  passer.position.y -= 0.55;
   const rainGeometry = new THREE.BufferGeometry();
   const drops: number[] = [];
   for (let i = 0; i < 620; i++) {
@@ -133,34 +140,12 @@ export function createCafe(canvas: HTMLCanvasElement) {
   add(guest, 0.06, guestY, -0.8);
   guest.receiveShadow = false;
 
-  // 吊り灯り: 昭和の喫茶店や古い家にある、縁が波打つ乳白ガラスの笠と布巻きのコード
-  const profile = [[0.27, 0], [0.235, 0.028], [0.17, 0.07], [0.105, 0.125], [0.06, 0.17], [0.04, 0.19]].map(([r, y]) => new THREE.Vector2(r, y));
-  const shade = new THREE.LatheGeometry(profile, 72);
-  const vertex = shade.attributes.position;
-  for (let i = 0; i < vertex.count; i++) {
-    const [x, y, z] = [vertex.getX(i), vertex.getY(i), vertex.getZ(i)];
-    const wave = Math.cos(Math.atan2(x, z) * 12) * Math.max(0, 1 - y / 0.09);
-    vertex.setXYZ(i, x * (1 + wave * 0.05), y - wave * 0.016, z * (1 + wave * 0.05));
-  }
-  shade.computeVertexNormals();
-  add(new THREE.Mesh(shade, new THREE.MeshStandardMaterial({
-    color: 0xf2ead8, emissive: 0xffdca8, emissiveIntensity: 0.34, roughness: 0.18, side: THREE.DoubleSide,
-  })), 0, 2.92, -0.7);
-  add(cylinder(0.04, 0.048, 0.07, brass), 0, 3.14, -0.7);
-  add(new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.006, 8, 24), brass), 0, 3.11, -0.7).rotation.x = Math.PI / 2;
-  add(cylinder(0.007, 0.007, 1.2, mat(0x2a1a12)), 0, 3.77, -0.7);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })), 0, 2.915, -0.7);
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialGlow('rgba(255,196,120,0.4)'), blending: THREE.AdditiveBlending, depthWrite: false }));
-  halo.scale.set(0.75, 0.55, 1);
-  add(halo, 0, 2.9, -0.65);
-
-  // 窓の外をゆっくり昇る灯籠(朝は光の花びら)
-  const glow = radialGlow('rgba(255,255,255,1)');
-  const floats = Array.from({ length: 12 }, () => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false, toneMapped: false }));
-    scene.add(s);
-    return s;
-  });
+  // 吊り灯り(候補を切り替えて比べる)
+  const lampGroups = new Map((Object.keys(lamps) as LampId[]).map((id) => {
+    const group = buildLamp(kit, id);
+    scene.add(group);
+    return [id, group];
+  }));
 
   const lamp = add(new THREE.PointLight(0xffb45c, 5, 6, 1.6), 0, 2.7, -0.4);
   const counterLamp = add(new THREE.PointLight(0xffa860, 1.5, 3, 1.8), -0.9, 1.7, 0.5);
@@ -177,12 +162,13 @@ export function createCafe(canvas: HTMLCanvasElement) {
   // 窓から差し込む逆光
   const rim = add(new THREE.PointLight(0xffa050, 3, 4, 1.5), -0.6, 2.1, -1.7);
 
-  function setTime(id: TimeId, scenery: SceneryId = 'town'): void {
+  function setTime(id: TimeId, street: StreetId = 'brick', lampId: LampId = 'milk'): void {
+    lampGroups.forEach((group, key) => { group.visible = key === lampId; });
     const t = times[id];
     const [h, m] = t.clock;
     room.hour.rotation.z = -(((h % 12) + m / 60) / 12) * Math.PI * 2;
     room.minute.rotation.z = -(m / 60) * Math.PI * 2;
-    viewTextures(scenery, id).forEach((map, i) => {
+    viewTextures(street, id).forEach((map, i) => {
       const material = viewPlanes[i].material as THREE.MeshBasicMaterial;
       material.map = map;
       material.needsUpdate = true;
@@ -192,10 +178,6 @@ export function createCafe(canvas: HTMLCanvasElement) {
     hemisphere.color.set(t.ambient); hemisphere.intensity = t.ambientPower;
     lamp.intensity = t.lamp; counterLamp.intensity = t.lamp * 0.35;
     rain.visible = t.rain;
-    floats.forEach((s) => {
-      s.visible = !t.rain && (scenery === 'town' || scenery === 'lane' || scenery === 'sakura');
-      s.material.color.set(scenery === 'sakura' || id === 'morning' ? 0xffc8dc : 0xffc060);
-    });
   }
 
   function setGuest(id: GuestId, expr: Expr) {
@@ -238,13 +220,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
     camera.lookAt(0, 1.72, -0.9);
     guest.position.y = guestY + (Math.sin(t * 1.4) > 0.6 ? -PX : 0);
     rain.position.y = -((t * 2.2) % 0.5);
-    floats.forEach((s, i) => {
-      const k = (t * (0.018 + (i % 3) * 0.004) + i * 0.37) % 1;
-      const side = i % 2 ? 1 : -1; // 中央は客がいるので左右に分ける
-      s.position.set(side * (0.32 + ((i * 7) % 9) * 0.045) + Math.sin(t * 0.4 + i) * 0.04, 1.15 + k * 1.5, -2.55);
-      s.scale.setScalar(0.035 + (i % 4) * 0.012);
-      s.material.opacity = Math.min(1, Math.sin(k * Math.PI) * 1.6);
-    });
+    passer.position.x = ((t * 0.11) % 3.4) - 1.7; // ときどき人が横切る
+    passer.position.y = 2.16 + (1.9 - 2.16) * (8 / 6.05) - 0.55 + Math.abs(Math.sin(t * 5)) * 0.012;
     steam.forEach((s, i) => {
       const k = (t * 0.28 + i / steam.length) % 1;
       s.position.set(Math.sin(k * 7 + i) * 0.025, 0.14 + k * 0.28, 0);

@@ -84,14 +84,14 @@ function curtain(material: THREE.Material, side: number, outer: number, top: num
 
 /** 掛け時計。針は時間帯に合わせて回す。 */
 function clock(kit: Kit, group: THREE.Group, x: number, y: number) {
-  kit.add(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 8, 32), kit.darkWood), x, y, WALL + 0.07, group);
-  kit.add(new THREE.Mesh(new THREE.CircleGeometry(0.18, 32), new THREE.MeshStandardMaterial({ map: clockFace() })), x, y, WALL + 0.06, group);
+  kit.add(new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.03, 8, 32), kit.darkWood), x, y, WALL + 0.07, group);
+  kit.add(new THREE.Mesh(new THREE.CircleGeometry(0.155, 32), new THREE.MeshStandardMaterial({ map: clockFace() })), x, y, WALL + 0.06, group);
   const hand = (length: number, width: number) => {
     const pivot = kit.add(new THREE.Group(), x, y, WALL + 0.085, group);
     kit.add(kit.box(width, length, 0.008, kit.ink), 0, length / 2 - 0.012, 0, pivot);
     return pivot;
   };
-  return { hour: hand(0.09, 0.023), minute: hand(0.145, 0.014) };
+  return { hour: hand(0.078, 0.021), minute: hand(0.125, 0.013) };
 }
 
 /** 本を並べる。厚み、高さ、奥行きは一冊ずつ違い、ときどき傾く。 */
@@ -145,5 +145,5 @@ export function buildRoom(kit: Kit): Room {
   bookcase(kit, group, -2.4, -0.98, 1.92, 1);
   bookcase(kit, group, 0.98, 2.4, 1.92, 4);
   globe(kit, group, -1.14, 1.95);
-  return { group, ...clock(kit, group, 1.19, 2.5) };
+  return { group, ...clock(kit, group, 1.25, 2.5) };
 }
