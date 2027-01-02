@@ -4,6 +4,7 @@ import { kit, stage } from './stage3d.js';
 import { liquid as makeLiquid, stream as makeStream, drops as makeDrops, bed as makeBed } from './liquid.js';
 const { THREE, scene, camera, renderer, key, warm, table, wall, MAKE, std, brass, steel, darkWood, knobWood, glassMat, liquidMat, mesh, group, lathe, cyl, ring, liquid, beanGeo, grounds, tex } = kit;
 
+import { MUGS, radiusAt } from './mugs.js';
 import { makeExtras, AFTER, CREAM, milkPose } from './extras.js';
 export { AFTER, CREAM, milkPose };
 
@@ -93,16 +94,13 @@ hg.add(topS, botS, fall); hg.position.copy(SAND); root.add(hg);
 
 /* ── 陶器のマグ。内側の藍色の線が「八分目」 ── */
 export const MUG = { x: -24, z: 24, line: 0.8, h: 46 };
-const glaze = new THREE.MeshStandardMaterial({ color: 0xe9dec6, roughness: 0.45, side: THREE.DoubleSide });
-const navy = std(0x2f4664, { roughness: 0.4 });
-const mug = group(
-  lathe([[0, 0], [20, 0], [23, 2], [24.5, 8], [24.5, 50], [23.6, 52], [22, 50], [22, 7], [19, 4], [0, 4]], glaze),
-  lathe([[24.7, 10], [24.9, 11], [24.9, 20], [24.7, 21]], navy), ring(23.4, 0.9, navy, 51.4));
-const fillLine = ring(21.9, 0.9, std(0x3b6ea8), 4 + MUG.h * MUG.line); mug.add(fillLine);
-const mh = mesh(new THREE.TorusGeometry(13, 3.4, 14, 32, Math.PI * 1.15), glaze, -24, 27);
-mh.rotation.z = Math.PI * 0.43; mug.add(mh);
+const mug = group(), shape = group(); mug.add(shape);
+const fillLine = mesh(new THREE.TorusGeometry(1, 0.035, 10, 64), std(0x3b6ea8)); fillLine.rotation.x = Math.PI / 2; mug.add(fillLine);
 const cupful = makeLiquid(21.7, 4, 51);
-const mugParts = [...mug.children];
+let inner = MUGS[0].in;
+/* マグを取り替える。液体も器の内側の形に合わせる */
+export function setMug(i) { const d = MUGS[i]; inner = d.in; shape.clear(); shape.add(...d.make()); cupful.mesh.geometry = new THREE.LatheGeometry([...inner.map(([x, y]) => new THREE.Vector2(Math.max(0, x - 0.3), y - 27.5)), new THREE.Vector2(0, inner.at(-1)[1] - 27.5)], 64); }
+setMug(0);
 mug.add(cupful.mesh); mug.position.set(MUG.x, 0, MUG.z); root.add(mug);
 
 /* ── 客 ── */
@@ -117,7 +115,7 @@ export function setGuest(canvas) {
 const VIEWS = {
   bean: [[-118, 30, -4], 500, 42], mill: [[-112, 46, 52], 340, 52], pour: [[42, 50, -14], 430, 44],
   press: [[66, 92, 0], 500, 26], serve: [[-21, 46, 20], 330, 50], end: [[-24, 34, 0], 520, 20],
-  cream: [[-22, 46, 22], 310, 58], stir: [[-22, 50, 20], 330, 50], brandy: [[-20, 58, 20], 330, 40], flame: [[-22, 56, 20], 300, 36],
+  cream: [[-22, 46, 22], 310, 58], brandy: [[-20, 58, 20], 330, 40], flame: [[-22, 56, 20], 300, 36],
 };
 const cam = { t: new THREE.Vector3(...VIEWS.bean[0]), d: VIEWS.bean[1], p: VIEWS.bean[2] };
 camera.fov = 24; camera.aspect = VW / VH; camera.near = 50; camera.far = 2000;
@@ -151,10 +149,11 @@ export function tiltPose(theta, water) {
 }
 
 const COL = ['#7a3f18', '#4a200c', '#241006'];
+const WATER = new THREE.Color('#a9bcb8'), tmpC = new THREE.Color();
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tip0 = new THREE.Vector3(); let wasHot = false, wasBrown = false, lastSurf = 0, lastTilt = 0;
 export const events = {};
 function splash(p, y, col, o, r) { const a = Math.random() * 6.28, v = 14 + Math.random() * 22; if (Math.hypot(p.x + Math.cos(a) * v * 0.16 - o.x, p.z + Math.sin(a) * v * 0.16 - o.z) < r) drops.add(p.x, y + 1, p.z, Math.cos(a) * v, 50 + Math.random() * 60, Math.sin(a) * v, 0.45 + Math.random() * 0.5, col, y); }
-export const extras = makeExtras(root, MUG, mugParts, cupful, splash);
+export const extras = makeExtras(root, MUG, cupful, splash);
 const milkCol = new THREE.Color('#b07c4c'), milkThin = new THREE.Color('#cf9f70');
 /* G はゲームの状態。これを写して描く */
 export function render(G, dt, t) {
@@ -194,7 +193,7 @@ export function render(G, dt, t) {
   hot.u.col.value.set('#9fb9bd'); hot.u.rimc.value.set('#eef8fa'); hot.u.a.value = 0.34;
   if (hot.landed) {
     brew.u.hit.value.set(hot.p1.x, 0, hot.p1.z); brew.slosh.amp += (1 - brew.slosh.amp) * Math.min(1, dt * 9); brew.slosh.vx += (PRESS.x - hot.p1.x) * dt * 0.1 + (Math.random() - 0.5) * dt * 3; brew.slosh.vz += (Math.random() - 0.5) * dt * 3;
-    if (Math.random() < dt * 22) splash(hot.p1, surfaceY, G.water > 0.3 ? '#a87a48' : '#cfe0e0', PRESS, 25);
+    if (Math.random() < dt * 22) splash(hot.p1, surfaceY, '#cfe0e0', PRESS, 25);
   }
   /* 切れ際に、口先からしずくが落ちる */
   if (wasHot && !G.pouring) for (let n = 0; n < 3; n++) setTimeout(() => drops.add(tip0.x, tip0.y - 2, tip0.z, 0, 0, 0, 1.15 - n * 0.2, '#dcecee', lastSurf, () => { brew.slosh.amp = Math.max(brew.slosh.amp, 0.4); events.drip?.(); }), 130 + n * 210);
@@ -207,8 +206,10 @@ export function render(G, dt, t) {
   const spin = (G.tilt - lastTilt) / Math.max(dt, 0.004); lastTilt = G.tilt; brew.slosh.vx += spin * dt * 3.2; brew.slosh.vx += (G.v || 0) * (Math.random() - 0.5) * dt * 6;
   if (G.step === 'press' && G.v > 0.9) brew.slosh.amp = Math.max(brew.slosh.amp, 0.5);
   brew.set(ax, pose.surf - 52, pose.z, dt, t);
-  const done = ss === 'serve' || after || ss === 'end'; brew.u.ext.value = done ? 1.3 : ss === 'press' ? Math.min(1.3, 0.34 + G.steep * 1.1 + G.plunge * 0.5) : 0.05 + G.water * 0.3;
-  brew.u.thin.value.set(['#b9743a', '#a25a28', '#8a4520'][G.bean ?? 1]); brew.u.deep.value.set(c).multiplyScalar(0.8); brew.u.span.value = Math.max(8, vol_); brew.u.foam.value = ss === 'pour' ? 0.9 : done ? 0.5 : 0.9 * (1 - G.plunge * 0.6);
+  const done = ss === 'serve' || after || ss === 'end'; brew.u.ext.value = done ? 1.3 : ss === 'press' ? Math.min(1.3, 0.12 + G.steep * 1.3 + G.plunge * 0.5) : 0.02 + G.water * 0.1;
+  brew.u.thin.value.set(['#b9743a', '#a25a28', '#8a4520'][G.bean ?? 1]); brew.u.deep.value.set(c).multiplyScalar(0.8);
+  const tint = done ? 1 : ss === 'press' ? Math.min(1, 0.12 + G.steep * 1.5 + G.plunge) : G.water * 0.12; brew.u.thin.value.lerpColors(WATER, tmpC.copy(brew.u.thin.value), tint); if (ss === 'pour') brew.u.deep.value.set('#a8814f');
+  brew.u.span.value = Math.max(8, vol_); brew.u.foam.value = ss === 'pour' ? 0.9 : done ? 0.5 : 0.9 * (1 - G.plunge * 0.6);
   vol.visible = G.water > 0.02 && ss !== 'end';
   const late = ss === 'press' || done;
   /* 粉の層は、湯に浮いて上がり、押すと網の下について沈む */
@@ -233,9 +234,8 @@ export function render(G, dt, t) {
   wasBrown = pouring;
   cupful.set(MUG.x, cupY - 52, MUG.z, dt, t); cupful.u.ext.value = 1.2; cupful.u.thin.value.set('#a8602a'); cupful.u.deep.value.set(c).multiplyScalar(0.5); cupful.u.foam.value = ss === 'end' ? 0.45 : 0.65; cupful.u.span.value = 40;
   const mk = G.milk / Math.max(0.001, G.mug); if (mk > 0) { const a = Math.min(1, Math.pow(mk, 0.7) * 1.25); cupful.u.deep.value.lerp(milkCol, a); cupful.u.thin.value.lerp(milkThin, a); }
-  if (G.menu === 'ice') { cupful.u.ext.value = 0.7; cupful.u.thin.value.set('#a8501c'); cupful.u.deep.value.set(c).multiplyScalar(1.1); }
   if (G.menu === 'wiener' && ss !== 'serve') cupful.u.foam.value = 0.2;
-  fillLine.position.y = 4 + G.line * MUG.h;
+  const ly = 4 + G.line * MUG.h; fillLine.position.y = ly; fillLine.scale.set(radiusAt(inner, ly) - 0.2, radiusAt(inner, ly) - 0.2, 18); cupful.u.R.value = radiusAt(inner, cupY) - 0.3;
   drops.update(dt);
   for (const o of [...JARS, mill, press]) o.visible = ss !== 'end'; kettle.visible = trivet.visible = ss !== 'end'; cloth.visible = ss !== 'end';
   guest.visible = ss === 'end';

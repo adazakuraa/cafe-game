@@ -1,15 +1,15 @@
-/* 仕上げの道具:牛乳、クリーム、氷のグラス、角砂糖と炎 */
+/* 仕上げの道具:牛乳、クリーム、角砂糖と炎 */
 import { kit } from './stage3d.js';
 import { stream as makeStream } from './liquid.js';
-const { THREE, MAKE, std, steel, brass, knobWood, glassMat, mesh, group, lathe, cyl, ring, glow, warm, key } = kit;
-export const AFTER = ['cream', 'stir', 'brandy', 'flame'];
+const { THREE, MAKE, std, steel, brass, knobWood, mesh, group, lathe, cyl, ring, glow, warm, key } = kit;
+export const AFTER = ['cream', 'brandy', 'flame'];
 export const CREAM = { R: 20.5, n: 52 };
 export function milkPose(theta, M) {
   const c = Math.cos(theta), s = Math.sin(theta), k = THREE.MathUtils.smoothstep(theta, 0, 0.5), L = THREE.MathUtils.lerp;
   const lx = 21 * c + 47 * s, ly = -21 * s + 47 * c;
   return { x: L(M.x - 56, M.x - 12 - lx, k), y: L(0, 80 - ly, k), z: L(M.z - 8, M.z, k), lipX: L(M.x - 56, M.x - 12 - lx, k) + lx, lip: L(0, 80 - ly, k) + ly };
 }
-export function makeExtras(root, MUG, mugParts, cup, splash) {
+export function makeExtras(root, MUG, cup, splash) {
   const at = group(); at.position.set(MUG.x, 0, MUG.z); root.add(at);
   /* 牛乳差し */
   const shell = steel.clone(); shell.side = THREE.DoubleSide;
@@ -25,13 +25,6 @@ export function makeExtras(root, MUG, mugParts, cup, splash) {
   let dirty = true;
   const bag = group(mesh(new THREE.ConeGeometry(13, 46, 24), std(0xe9e2d2, { roughness: 0.8 }), 0, 36), mesh(new THREE.ConeGeometry(4, 15, 16), steel, 0, 8), mesh(new THREE.SphereGeometry(7, 16, 10), std(0xe9e2d2, { roughness: 0.8 }), 0, 62));
   bag.children[0].rotation.x = bag.children[1].rotation.x = Math.PI; at.add(bag);
-  /* 氷とグラス */
-  const clear = glassMat.clone(); clear.fragmentShader = clear.fragmentShader.replace('f*.6', 'f*.16'); // 上から見ても中の色が濁らないガラス
-  const glass = group(lathe([[0, 0], [20, 0], [22.6, 3], [23.4, 54], [23, 55]], clear), ring(23.3, 0.7, glassMat, 54.5), cyl(21, 20, 4, std(0xb8d4dc, { roughness: 0.15 }), 0, 2, 0));
-  const mark = ring(23.4, 0.7, std(0x3b6ea8), 4 + MUG.h * 0.8); glass.add(mark);
-  const frost = mesh(new THREE.CylinderGeometry(23.5, 22.6, 50, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xe8f6fa, transparent: true, opacity: 0, depthWrite: false }), 0, 27); frost.castShadow = false; glass.add(frost); at.add(glass);
-  const cubes = [[-9, 7], [9, 5], [0, -9], [-8, -3], [8, -6], [1, 8]].map(([x, z], i) => { const m = MAKE.ice(); m.scale.setScalar(1.12); at.add(m); return { m, x, z, lvl: i < 3 ? 0 : 1, a: i * 1.3, fell: 0 }; });
-  const spoon = MAKE.spoon(); at.add(spoon);
   /* 縁に渡した匙と角砂糖 */
   const bridge = group(mesh(new THREE.BoxGeometry(66, 1.4, 4), steel, 24, 0.5), mesh(new THREE.SphereGeometry(8, 24, 12), steel));
   bridge.children[1].scale.set(1.25, 0.28, 1); at.add(bridge);
@@ -41,14 +34,13 @@ export function makeExtras(root, MUG, mugParts, cup, splash) {
   const brandy = makeStream(root), A = new THREE.Vector3(), B = new THREE.Vector3(), white = new THREE.Color('#fbf7ee'), amber = new THREE.Color('#c27a2c'), burnt = new THREE.Color('#2e160a');
   const keyI = key.intensity; let wasMilk = false;
   return {
-    reset() { H.fill(0); dirty = true; for (const c of cubes) c.fell = 0; },
+    reset() { H.fill(0); dirty = true; },
     /* 絞り口の跡を1つ足す。前の跡の上なら少し高くなる */
     pipe(x, z) { const ci = Math.round(((x / R + 1) / 2) * (n - 1)), cj = Math.round(((z / R + 1) / 2) * (n - 1)), under = (H[cj * n + ci] || 0) * 0.72, r = 5.4, q = Math.ceil((r / (2 * R)) * n);
       for (let j = Math.max(0, cj - q); j <= Math.min(n - 1, cj + q); j++) for (let i = Math.max(0, ci - q); i <= Math.min(n - 1, ci + q); i++) { const X = (i / (n - 1) - 0.5) * 2 * R, Z = (j / (n - 1) - 0.5) * 2 * R, d = Math.hypot(X - x, Z - z); if (d < r && Math.hypot(X, Z) < R) H[j * n + i] = Math.max(H[j * n + i], Math.min(24, under + Math.sqrt(r * r - d * d) * 1.15)); } dirty = true; },
     creamAt(x, z) { const i = Math.round(((x / R + 1) / 2) * (n - 1)), j = Math.round(((z / R + 1) / 2) * (n - 1)); return H[j * n + i] || 0; },
     update(G, cupY, dt, t) {
-      const s = G.step, m = G.menu, end = s === 'end', on = s === 'serve' || AFTER.includes(s) || end;
-      for (const p of mugParts) p.visible = m !== 'ice'; glass.visible = m === 'ice'; cup.mesh.scale.setScalar(1);
+      const s = G.step, m = G.menu, end = s === 'end';
       /* 牛乳 */
       jug.visible = m === 'aulait' && (s === 'serve' || s === 'press'); const q = milkPose(G.mTilt, MUG); jug.position.set(q.x, q.y, q.z); jug.rotation.z = -G.mTilt; inJug.rotation.z = G.mTilt * 0.5;
       const mf = m === 'aulait' && s === 'serve' && G.mFlow > 0.02;
@@ -59,15 +51,6 @@ export function makeExtras(root, MUG, mugParts, cup, splash) {
       cream.visible = m === 'wiener' && (s === 'cream' || end); cream.position.y = cupY - 1.2;
       if (cream.visible && dirty) { dirty = false; for (let k = 0; k < H.length; k++) px.setY(k, H[k] > 0 ? H[k] * 0.9 : -4); px.needsUpdate = true; geo.computeVertexNormals(); }
       bag.visible = s === 'cream' && G.fx !== null; if (bag.visible) { const h = this.creamAt(G.fx, G.fz); bag.position.lerp(A.set(G.fx, cupY + 1 + h * 0.8, G.fz), 0.6); bag.rotation.z = -0.28; bag.scale.set(G.squeeze ? 0.95 + Math.sin(t * 20) * 0.02 : 1, 1, 1); }
-      /* 氷 */
-      for (const [i, c] of cubes.entries()) {
-        c.m.visible = m === 'ice' && on; if (!c.m.visible) continue;
-        if (s === 'serve') c.fell = Math.min(1, c.fell + dt / (0.28 + i * 0.09)); c.a += dt * (G.spin || 0) * 1.1;
-        const melt = 1.12 - 0.42 * Math.min(1, G.cold), base = 10 + c.lvl * 11, float = cupY - 2 + (c.lvl - 1) * 8 * 0.6, y = Math.max(base, Math.min(48, float)) + Math.sin(t * 2.3 + i) * 0.3 * (G.mug > 0.3 ? 1 : 0);
-        const ca = Math.cos(c.a - i * 1.3), sa = Math.sin(c.a - i * 1.3); c.m.position.set(c.x * ca - c.z * sa, y + (1 - c.fell * c.fell) * 90, c.x * sa + c.z * ca); c.m.rotation.set(0.25 * Math.sin(i * 2), -c.a, 0.3 * Math.cos(i * 3)); c.m.scale.setScalar(melt);
-      }
-      frost.material.opacity = Math.min(0.045, G.cold * 0.07);
-      spoon.visible = s === 'stir' && m === 'ice'; if (spoon.visible) { spoon.position.set(Math.cos(G.sa) * 14, 12, Math.sin(G.sa) * 14); spoon.rotation.set(Math.sin(G.sa) * 0.22, 0, -Math.cos(G.sa) * 0.22); }
       /* 角砂糖と炎 */
       const ry = m === 'royal' && (s === 'brandy' || s === 'flame'), sink = G.sink || 0;
       bridge.visible = ry; bridge.rotation.x = Math.min(1, sink * 3.5) * 1.2; const away = Math.max(0, sink - 0.45); bridge.position.set(away * 70, 53 + away * 26, 0);
