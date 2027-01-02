@@ -4,7 +4,7 @@ import type { Order } from '../data/orders';
 
 let layer: HTMLElement | undefined;
 
-/** 星の数を返す。淹れずに出したとき、この端末で描けないときは null */
+/** 星の数を返す。この端末で描けないときは null */
 export async function brew(host: HTMLElement, order: Order & { id: string; name: string }): Promise<number | null> {
   if (!layer) {
     layer = Object.assign(document.createElement('div'), { className: 'brew', hidden: true });

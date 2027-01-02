@@ -3,12 +3,12 @@ import type { Expr, GuestId } from './art/figures';
 import { guests } from './data/guests';
 import { scripts, type Say } from './data/scripts';
 import * as text from './data/story';
-import { orders, type Order } from './data/orders';
+import { orders, pours, type Order } from './data/orders';
 
 type Saved = {
   day: number; time: number; queue: string[]; guest: string | null;
   notes: string[]; heard: string[]; done: string[];
-  outcome: text.Outcome | null; met: boolean; visited: boolean; reported: boolean; served: boolean;
+  outcome: text.Outcome | null; met: boolean; visited: boolean; reported: boolean; served: boolean; count: number;
 };
 
 export type View = {
@@ -29,7 +29,7 @@ export type View = {
 const TEST = import.meta.env.MODE === 'closing';
 const KEY = TEST ? 'cafe-story-closing' : 'cafe-story';
 const fresh = (): Saved => ({
-  day: 0, time: text.OPEN, queue: [...text.days[0]], guest: null, notes: [], heard: [], done: [], outcome: null, met: false, visited: false, reported: false, served: false,
+  day: 0, time: text.OPEN, queue: [...text.days[0]], guest: null, notes: [], heard: [], done: [], outcome: null, met: false, visited: false, reported: false, served: false, count: 0,
   ...(TEST ? { time: text.CLOSE - 30, queue: [], guest: 'yuno', met: true, visited: true } : {}),
 });
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -37,7 +37,7 @@ const clock = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2,
 const pass = (s: { time: number }, minutes: number) => { s.time = Math.min(s.time + minutes, text.CLOSE); };
 const faces = { n: 'normal', s: 'smile', u: 'surprise' } as const;
 
-/** brew は淹れる画面。星の数(淹れずに出したら null)を返す */
+/** brew は淹れる画面。星の数(描けない端末では null)を返す */
 export function createStory(show: (view: View) => void, brew: (order: Order & { id: string; name: string }) => Promise<number | null>) {
   let s = fresh();
   if (!TEST) try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* 保存できない場所では、開いている間だけ覚える */ }
@@ -69,11 +69,13 @@ export function createStory(show: (view: View) => void, brew: (order: Order & { 
   function next(): void {
     s.guest = null;
     const pending = s.day < 2 ? !s.outcome && !s.visited : !s.reported;
-    // 地図の老人は昼過ぎに来る。ほかに客がいなくなったときも来る
-    if (pending && (s.time >= 13 * 60 || !s.queue.length)) s.guest = 'inami';
+    // 地図の老人は昼過ぎに来る。ほかに客がいなくなったときと、その日の最後の席になるときも来る
+    if (s.count >= text.PER_DAY) s.guest = null;
+    else if (pending && (s.time >= 13 * 60 || !s.queue.length || s.count >= text.PER_DAY - 1)) s.guest = 'inami';
     else if (s.time < text.CLOSE && s.queue.length) s.guest = s.queue.shift()!;
     if (!s.guest) return close();
     pass(s, 30);
+    s.count += 1;
     s.served = false;
     save();
     arrive();
@@ -90,11 +92,17 @@ export function createStory(show: (view: View) => void, brew: (order: Order & { 
 
   function arrive(): void {
     const who = s.guest!;
-    if (who === 'inami') return visit();
+    if (who === 'inami') return s.served ? visit() : pour(who, ['n', text.inami.ask], visit);
     const changed = s.day === 2 && (who === 'noboru' || who === 'hal');
     const hello = changed ? text.after[who as 'noboru' | 'hal'][s.outcome ?? 'none'] : scripts[who].hello;
-    if (orders[who] && !s.served) take(who, hello);
-    else serve(who, hello);
+    if (s.served) serve(who, hello);
+    else if (orders[who]) take(who, hello);
+    else pour(who, hello, () => serve(who, pours[who].thanks!));
+  }
+
+  /** 淹れる画面のない客。出すまでカップは無い */
+  function pour(who: string, hello: Say, then: () => void): void {
+    say(who, hello, [[pours[who].give, () => { s.served = true; save(); then(); }]], { cup: false });
   }
 
   /** 注文を聞いて淹れる。出来は出したあとのひと言に出る。話の進み方は変わらない */
@@ -182,7 +190,7 @@ export function createStory(show: (view: View) => void, brew: (order: Order & { 
       return;
     }
     const page = text.handwriting[s.day];
-    s.day += 1; s.time = text.OPEN; s.queue = [...text.days[s.day]]; s.visited = false;
+    s.day += 1; s.time = text.OPEN; s.queue = [...text.days[s.day]]; s.visited = false; s.count = 0;
     save();
     opening({ text: page, hint: text.closing.wake });
   }

@@ -51,3 +51,11 @@ export const orders: Record<string, Order> = {
     reply: [['s', 'うわ、これは添乗中には食べられないやつだ。'], ['n', 'いただきます。溶ける前に。'], ['n', '……旅先でも、こういう日はあります。']],
   },
 };
+
+/** 淹れる画面のない客。こちらで出すまで、目の前にカップは無い。thanks が無い客は、そのまま自分の話を始める */
+export const pours: Record<string, { give: string; thanks?: Say }> = {
+  tokiwa: { give: 'お茶を出す', thanks: ['s', 'や、これはありがたい。では、お話の続きを。'] },
+  yuno: { give: 'お茶を出す', thanks: ['s', 'ありがとう。……葉っぱなら、こわくないの。'] },
+  riku: { give: 'お水を出す', thanks: ['s', 'ありがとうございます。生き返ります。'] },
+  inami: { give: '珈琲を出す' },
+};

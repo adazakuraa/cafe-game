@@ -203,7 +203,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
     seat();
     const material = guest.material as THREE.MeshStandardMaterial;
     material.map = material.emissiveMap = guestTexture(id, expr);
-    drink.color.set(['yuno', 'tokiwa', 'olga'].includes(id) ? 0xc4621f : 0x4a2210); // お茶の客と珈琲の客
+    drink.color.set(id === 'riku' ? 0xbfd6dc : ['yuno', 'tokiwa', 'olga'].includes(id) ? 0xc4621f : 0x4a2210); // 水、お茶、珈琲の客
+    steam.forEach((s) => { s.visible = id !== 'riku'; }); // 水に湯気は立たない
   }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');

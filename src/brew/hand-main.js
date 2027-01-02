@@ -41,7 +41,6 @@ function controls() {
   if (both() && G.okBtn && !G.done) add(TEXT.serveBtn, () => { G.done = true; G.hands = {}; G.tiltT = G.mTiltT = 0; G.idle = 0; const e = Math.max(0, G.line - G.mug); mark('serve', e < 0.07 ? 2 : e < 0.15 ? 1 : 0, e < 0.07 ? TEXT.mugOk : TEXT.mugLow); $('controls').innerHTML = ''; });
   if (G.step !== 'end') rig()?.controls(add);
   if (G.step === 'end') add(UI.give, () => close(stars));
-  else add(UI.skip, () => close(null));
 }
 function go(step) { G.step = step; G.time = 0; ptr = null; G.pouring = false; controls(); }
 function pop(text, x, y, color = '#fff1b0', size = 11) { pops.push({ text, x, y, color, size, l: 1 }); }
@@ -210,7 +209,7 @@ function frame(now) {
   running = requestAnimationFrame(frame);
 }
 events.drip = () => bubble(900 + Math.random() * 700, 0.06);
-/** 注文を受けて淹れる。出したら星の数、淹れずに出したら null を返す */
+/** 注文を受けて淹れる。出したら星の数を返す */
 export function run(next) {
   current = next; start();
   return new Promise((resolve) => {

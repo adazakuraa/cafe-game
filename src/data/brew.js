@@ -4,15 +4,14 @@ export const MENUS = {
   plain: { name: 'プレーン', line: 0.8, memo: '' },
   aulait: { name: 'カフェオレ', line: 0.8, memo: '牛乳に負けない → 深煎りを細かく・熱く・長く / やさしい → どれも真ん中', serve: '画面の左を下へなぞると牛乳、右をなぞるとコーヒー。上の目盛りの金色の印で、2つが出会うように注ぐ', fin: '割合' },
   wiener: { name: 'ウインナー', line: 0.66, memo: 'クリームは外から内へ、円を描くように', serve: '画面を下へなぞって注ぐ。クリームの分をあけて、「いまだ」で指をはなす', fin: 'クリーム' },
-  turk: { name: 'トルコ', line: 0.8, memo: '粉と砂糖は先に入れる。泡はあふれる寸前で引き上げ、3回。注ぐときは細く' },
+  turk: { name: 'トルコ', line: 0.8, memo: '粉と砂糖は先に入れる。泡があふれそうになったら引き上げる。これを3回。注ぐときは細く' },
   lever: { name: 'アフォガート', line: 0.8, memo: '粉を固めると湯がゆっくり通り、濃く出る。量は客の好みで' },
 };
 /* プレスを使わない2つの文章 */
 export const RIG = {
   turk: {
-    items: ['粉', '砂糖', '水'], sugar: '砂糖 {n}杯', plain: '砂糖なし', first: '粉が先', early: 'まだ早い', soon: '少し早い', just: '寸前!', over: 'ふきこぼれ', foam: '泡', now: 'はなす!', hold: '押して砂に埋める', left: '残った泡', keep: '泡', lost: '泡が割れた', enough: 'いまだ', tip: '↓ ゆっくり傾ける',
+    items: ['粉', '砂糖', '水'], sugar: '砂糖 {n}杯', plain: '砂糖なし', first: '粉が先', early: 'まだ早い', soon: '少し早い', just: 'ぴったり!', over: 'ふきこぼれ', foam: '泡', now: 'はなす!', hold: '押して砂に埋める', left: '残った泡', keep: '泡', lost: '泡が割れた', enough: 'いまだ', tip: '↓ ゆっくり傾ける',
     rows: { sugar: '甘さ', boil: '沸かし', froth: '泡' },
-    say: { sweet: { bald: '甘い。今日は苦いままがよかった。', yuno: '甘すぎるわ。', theo: 'ちょっと甘すぎます。' }, bitter: { bald: '苦いな。', yuno: '砂糖は一杯と言ったのに。', theo: 'にがっ。砂糖、入ってますか。' }, boil: { bald: 'ふきこぼしたか。香りまで逃げたな。', yuno: '沸かし方が荒いわ。', theo: 'なんだか粉っぽいです。' }, froth: { bald: '泡が消えておる。', yuno: '泡のないトルココーヒーなんて。', theo: '泡、なくなっちゃいましたね。' } },
   },
   lever: {
     powder: 'コーヒーの粉', force: '押す力', press: '長押しで、粉をぎゅっと固める', now: 'はなす!', soft: 'ゆるい', hard: '固めすぎ', pull: '↓ レバーを引く', amt: ['濃く少し', 'ふつう', 'たっぷり'], amount: 'コーヒーの量', cover: 'かかった所', tip: 'なぞって、アイスにかける', all: '全体', miss: 'かけ残し',
@@ -43,7 +42,7 @@ export const HINT = {
 /* 工程の出来の呼び名と、画面の常設の文 */
 export const SKILL = { mill: '挽き', pour: '湯', serve: '注ぎ' };
 export const MEMO = '重い → 細かく・長く / 軽い → 粗く・短く\n苦い → 深煎り・熱め / 酸味 → 浅煎り・ぬるめ';
-export const UI = { memo: '手帖:', give: 'お客さんに出す', skip: '淹れずに出す' };
+export const UI = { memo: '手帖:', give: 'お客さんに出す' };
 /* 操作中に手元へ出す短い言葉 */
 export const TEXT = {
   pressBtn: '押して抽出する',

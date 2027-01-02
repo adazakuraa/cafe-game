@@ -6,11 +6,13 @@ export type Outcome = 'stars' | 'names' | 'body' | 'none';
 export const OPEN = 10 * 60;
 export const CLOSE = 19 * 60;
 
-/** 日ごとの客の順番。時間が足りなければ、後ろの客は来ない。 */
+/** 一日に来る客の上限。地図の人も1人に数える */
+export const PER_DAY = 3;
+/** 日ごとの客の順番。地図の人が来る日は2人まで。時間か人数が足りなければ、後ろの客は来ない。 */
 export const days: string[][] = [
-  ['theo', 'tokiwa', 'shiori', 'yuno', 'aria'],
-  ['hal', 'riku', 'kai', 'mina', 'yoshio'],
-  ['noboru', 'hal', 'theo', 'yuno'],
+  ['shiori', 'tokiwa'],
+  ['hal', 'riku', 'aria'],
+  ['noboru', 'hal'],
 ];
 
 /** 一日の始まり。灯りをつけてカーテンを開け、店を開けると、客が来る。 */
@@ -35,7 +37,7 @@ export const going = '足音が、扉の向こうへ遠ざかっていく。';
 /** 注文を受けて淹れる客との間で使う文 */
 export const order = { ask: '注文をうかがう', make: '淹れる', plain: 'どうも。' };
 
-export const inami = { name: 'イナミ', color: '#5a4a2a' };
+export const inami = { name: 'イナミ', color: '#5a4a2a', ask: '一杯、いただけますかな。' };
 
 /** はじめての来店。順に表示する。 */
 export const meet: Say[] = [
