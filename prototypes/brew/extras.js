@@ -50,7 +50,7 @@ export function makeExtras(root, MUG, cup, splash) {
       /* クリーム */
       cream.visible = m === 'wiener' && (s === 'cream' || end); cream.position.y = cupY - 1.2;
       if (cream.visible && dirty) { dirty = false; for (let k = 0; k < H.length; k++) px.setY(k, H[k] > 0 ? H[k] * 0.9 : -4); px.needsUpdate = true; geo.computeVertexNormals(); }
-      bag.visible = s === 'cream' && G.fx !== null; if (bag.visible) { const h = this.creamAt(G.fx, G.fz); bag.position.lerp(A.set(G.fx, cupY + 1 + h * 0.8, G.fz), 0.6); bag.rotation.z = -0.28; bag.scale.set(G.squeeze ? 0.95 + Math.sin(t * 20) * 0.02 : 1, 1, 1); }
+      bag.visible = s === 'cream' && G.fx !== null; if (bag.visible) { const h = this.creamAt(G.fx, G.fz); bag.position.lerp(A.set(G.fx, cupY + 1 + h * 0.8, G.fz), 0.6); bag.rotation.set(-0.5, 0, -0.95); bag.scale.set(G.squeeze ? 0.95 + Math.sin(t * 20) * 0.02 : 1, 1, 1); }
       /* 角砂糖と炎 */
       const ry = m === 'royal' && (s === 'brandy' || s === 'flame'), sink = G.sink || 0;
       bridge.visible = ry; bridge.rotation.x = Math.min(1, sink * 3.5) * 1.2; const away = Math.max(0, sink - 0.45); bridge.position.set(away * 70, 53 + away * 26, 0);

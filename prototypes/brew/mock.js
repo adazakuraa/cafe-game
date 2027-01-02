@@ -1,7 +1,8 @@
 /* 新メニュー候補の見本の絵。ゲームには読み込まない(choices/ の画像を撮るためだけに使う) */
 import { kit } from './stage3d.js';
 import { MUGS } from './mugs.js';
-const { THREE, scene, std, steel, brass, glow, mesh, group, lathe, ring, tex } = kit;
+import { press } from './hand-scene.js';
+const { THREE, MAKE, scene, std, steel, brass, glow, mesh, group, lathe, ring, tex } = kit;
 const at = group(); at.position.set(-24, -52, 24); scene.add(at);
 const tube = (pts, r, mat) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 40, r, 10), mat);
 const disc = (r, y, draw) => { const m = mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshStandardMaterial({ map: tex(512, 512, draw), roughness: 0.55 }), 0, y, 0, false); m.rotation.x = -Math.PI / 2; return m; };
@@ -25,7 +26,38 @@ export const MOCKS = {
     const sp = []; for (let i = 0; i < 90; i++) { const a = i * 0.24, r = 2 + i * 0.14; sp.push([Math.cos(a) * r, 43.9, Math.sin(a) * r]); } const cin = mesh(new THREE.CylinderGeometry(2.4, 2.4, 50, 20, 1, true, 0, 5.3), std(0x8a4a20, { roughness: 0.9, side: THREE.DoubleSide }), -13, 56, -9); cin.rotation.set(-0.15, 0, 0.35);
     return [disc(21.3, 43.2, (g) => { g.fillStyle = '#d8b286'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 1400; i++) { const a = Math.random() * 6.3, r = Math.random() ** 0.7 * 190; g.fillStyle = Math.random() < 0.5 ? '#8a4a20' : '#a8622c'; g.fillRect(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, 4, 4); } }), tube(sp, 0.85, honey), tube([[3, 72, 0], [3.3, 60, 0.5], [2, 44, 0]], 0.8, honey), dip, cin]; } },
 };
+/* 工程ごと違うメニューの見本 */
+const copper = std(0xb8683c, { metalness: 0.9, roughness: 0.3, side: THREE.DoubleSide }), wood = std(0x4a2614, { roughness: 0.5 }), white = std(0xf1ebdf, { roughness: 0.35, side: THREE.DoubleSide });
+const box = (w, h, d, m, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z), rod = (r, h, m, x, y, z, s = 28) => mesh(new THREE.CylinderGeometry(r, r, h, s), m, x, y, z);
+MUGS.push({ name: 'なし', in: MUGS[4].in, make: () => [group()] });
+export const NEW = {
+  lever() {
+    const red = std(0x5c2a24, { roughness: 0.35 }), dark = std(0x2c2a2b, { metalness: 0.6, roughness: 0.4 });
+    const ice = mesh(new THREE.SphereGeometry(12, 40, 24), std(0xfbeecb, { roughness: 0.7 }), 0, 32, 6), sh = Object.assign(steel.clone(), { side: THREE.DoubleSide });
+    const coupe = lathe([[0, 8], [13, 8], [13.5, 9], [4, 11.5], [3, 18], [9, 21], [17, 27], [20, 37], [19.2, 37], [16, 28], [0, 22]], sh); coupe.position.z = 6;
+    const lev = tube([[0, 96, -4], [0, 108, 2], [3, 126, 16], [6, 140, 34]], 2.1, steel), knob = mesh(new THREE.CylinderGeometry(3.6, 2.6, 18, 20), wood, 7, 146, 41); knob.rotation.x = 0.85;
+    const hnd = mesh(new THREE.CylinderGeometry(3.6, 2.8, 30, 20), wood, 0, 66, 38); hnd.rotation.x = 1.42;
+    const g = rod(8, 3, white, 30, 104, -8); g.rotation.x = 1.57; const gr = ring(8, 1.1, brass, 0); gr.position.set(30, 104, -6); gr.rotation.x = 0; const nd = box(1, 6, 0.6, dark, 31, 106, -5.4); nd.rotation.z = -0.5;
+    return [box(92, 7, 62, dark, 4, 3.5, -4), box(54, 1.6, 34, steel, 0, 7.6, 8), rod(25, 62, red, 30, 62, -24, 48), mesh(new THREE.SphereGeometry(25, 40, 16, 0, 6.3, 0, 1.57), steel, 30, 93, -24), ring2(25.4, 1.3, 30, 92), ring2(25.4, 1.3, 30, 32), rod(5, 30, brass, 30, 20, -24), box(40, 15, 15, steel, 8, 84, -14), rod(13, 30, steel, 0, 86, -2), rod(15, 7, steel, 0, 70, -2), rod(13.5, 7, steel, 0, 63.5, -2), hnd, lev, knob, g, gr, nd, coupe, ice, tube([[-3, 60, 0], [-3, 52, 3], [-3, 43.5, 6]], 0.9, std(0x54260c, { roughness: 0.2 })), tube([[3, 60, 0], [3, 52, 3], [3, 43.5, 6]], 0.9, std(0x54260c, { roughness: 0.2 })), at2(disc2(std(0x5a2a10, { roughness: 0.2 }), 0, 43.3, 6), 1.1)];
+  },
+  turk() {
+    const sand = new THREE.MeshStandardMaterial({ roughness: 1, map: tex(256, 256, (g) => { g.fillStyle = '#cfa468'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { g.fillStyle = Math.random() < 0.5 ? '#b98a4e' : '#e2bd84'; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } }) });
+    const foam = mesh(new THREE.SphereGeometry(14.2, 40, 20, 0, 6.3, 0, 1.57), new THREE.MeshStandardMaterial({ roughness: 0.7, map: tex(256, 256, (g) => { g.fillStyle = '#a8713f'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 500; i++) { g.fillStyle = ['#8a5228', '#c08a54', '#6f3d1a'][i % 3]; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, Math.random() * 4 + 1, 0, 7); g.fill(); } }) }), 0, 56, 4); foam.scale.y = 0.5;
+    const pot = lathe([[0, 16], [20, 16], [23, 20], [22, 32], [14, 46], [13.5, 50], [17, 57], [16, 57], [12.6, 50]], copper); pot.position.z = 4; const h = tube([[16, 51, 4], [34, 58, 7], [62, 70, 12]], 2.2, brass);
+    const cup = (x, z) => group(lathe([[0, 1], [15, 1], [16, 2.5], [0, 2.5]], white), lathe([[0, 2.5], [6, 2.5], [9, 9], [10.5, 19], [9.7, 19], [0, 5]], white), ring(10.2, 0.5, std(0x2b3547), 19)); const c = cup(); c.position.set(48, 0, 46);
+    const rings = [26, 30, 34].map((r) => { const q = ring(r, 0.7, sand, 18.2); q.position.z = 4; return q; });
+    return [rod(50, 16, brass, 0, 9, 4, 64), ring3(50, 1.8, 17, 4), rod(47.5, 1, sand, 0, 17.6, 4, 64), ...rings, pot, foam, h, c];
+  },
+  siphon() { const s = MAKE.siphon(); s.set({ water: 1, raise: 0.62, col: new THREE.Color(0x6a3412), fire: true, heat: 1, swirl: 0.3, t: 1.3 }); const p = box(3, 92, 7, std(0xb98a52, { roughness: 0.8 }), 9, 128, 4); p.rotation.z = -0.22; return [s, p]; },
+  whip() {
+    const cream = std(0xc08a50, { roughness: 0.6 }), bowl = lathe([[0, 1], [14, 1], [15, 3], [27, 14], [33, 30], [31.6, 30], [25, 15], [0, 5]], std(0x6b7a72, { roughness: 0.4, side: THREE.DoubleSide })); bowl.position.set(14, 0, 6);
+    const P = new THREE.PlaneGeometry(62, 62, 70, 70); P.rotateX(-1.5708); const q = P.attributes.position; for (let i = 0; i < q.count; i++) { let x = q.getX(i), z = q.getZ(i), r = Math.hypot(x, z); if (r > 29) { x *= 29 / r; z *= 29 / r; r = 29; q.setX(i, x); q.setZ(i, z); } const a = Math.atan2(z, x); q.setY(i, 21 + Math.sin(r * 0.75 - a * 2) * 1.5 * (1 - r / 32) + 7 * Math.exp(-((x + 7) ** 2 + (z - 4) ** 2) / 50)); } P.computeVertexNormals(); const c = mesh(P, cream, 14, 0, 6);
+    const w = group(rod(3.2, 40, wood, 0, 62, 0)); for (let i = 0; i < 5; i++) { const t = tube([[0, 42, 0], [9, 26, 0], [9.5, 12, 0], [0, 3, 0], [-9.5, 12, 0], [-9, 26, 0], [0, 42, 0]], 0.6, steel); t.rotation.y = (i * Math.PI) / 5; w.add(t); } w.position.set(20, 18, 4); w.rotation.z = -0.5;
+    const glass = group(rod(14.5, 32, std(0xf3ebdc, { roughness: 0.4 }), 0, 18, 0), rod(14.5, 6, cream, 0, 37, 0), lathe([[0, 0], [15, 0], [15.6, 2], [16.4, 50], [15.8, 50]], kit.glassMat)), top = mesh(new THREE.SphereGeometry(14.5, 32, 16, 0, 6.3, 0, 1.57), cream, 0, 40, 0); top.scale.y = 0.4; glass.add(top); glass.position.set(-46, 0, 4); return [bowl, c, w, glass];
+  },
+};
+const ring2 = (r, t, x, y) => { const m = ring(r, t, brass, y); m.position.set(x, y, -24); return m; }, ring3 = (r, t, y, z) => { const m = ring(r, t, brass, y); m.position.z = z; return m; }, at2 = (m, k) => { m.scale.multiplyScalar(k); return m; };
 function disc2(mat, x, y, z) { const m = mesh(new THREE.SphereGeometry(6, 24, 12), mat, x, y, z); m.scale.y = 0.22; return m; }
 function bottle(choc) { const b = group(mesh(new THREE.ConeGeometry(3, 14, 20), std(0xd8b070), 0, 7), mesh(new THREE.CylinderGeometry(9, 9, 34, 28), choc, 0, 32)); b.children[0].rotation.x = Math.PI; b.position.set(18, 92, 4); b.rotation.z = -0.5; return b; }
 function jug(x, y, z) { const s = Object.assign(steel.clone(), { side: THREE.DoubleSide }), g = group(lathe([[0, 0], [17, 0], [18.5, 2], [18, 20], [14.5, 36], [16, 47]], s), ring(16, 0.9, steel, 47)); const c = mesh(new THREE.ConeGeometry(6, 15, 20, 1, true), s, -15.5, 43); c.rotation.z = 2.5; const inn = mesh(new THREE.CylinderGeometry(14, 14, 0.6, 32), std(0xf6efe0), 0, 40); g.add(c, inn); g.rotation.z = 1.35; g.position.set(x + 48, y, z); return group(g, tube([[x + 5, y + 21, z], [x + 1, y + 8, z + 1], [x - 1, 45, z + 2]], 1.3, std(0xfbf4e6))); }
-export function show(k) { at.clear(); if (k) at.add(...MOCKS[k].make()); return k && MOCKS[k]; }
+export function show(k) { at.clear(); if (NEW[k]) { press.scale.setScalar(0.001); at.add(...NEW[k]()); return { mug: MUGS.length - 1, fill: 0, milk: 0, view: 'show' }; } if (k) at.add(...MOCKS[k].make()); return k && MOCKS[k]; }
