@@ -63,7 +63,7 @@ function controls() {
   const add = (label, fn, on) => { const b = document.createElement('button'); b.textContent = label; if (on !== undefined) b.setAttribute('aria-pressed', on); b.onclick = () => { wake(); fn(); }; box.append(b); };
   if (G.step === 'mill' && G.turns < 0.05) NAMES.grind.forEach((n, i) => add(n, () => { G.grind = i; hit('metal', 2300 + i * 260, 0.05); controls(); }, G.grind === i));
   if (G.step === 'press' && G.lid >= 1 && G.timeAt === null) add('押して抽出する', () => { if (G.timeAt !== null) return; G.timeAt = third(G.steep); const ok = G.timeAt === order().time; pop(ok ? 'ちょうどいい' : NAMES.time[G.timeAt], VW / 2, 62, ok ? '#ffe27a' : '#fff1b0', 15); if (ok) { chime(2); buzz(20); } $('controls').innerHTML = ''; });
-  if (both() && G.okBtn && !G.done) add('これで出す', () => { G.done = true; G.hands = {}; G.tiltT = G.mTiltT = 0; G.idle = 0; const e = Math.abs(G.mug - G.line); mark('serve', e < 0.07 ? 2 : e < 0.15 ? 1 : 0, e < 0.07 ? '量ぴたり' : G.mug > G.line ? '量が多め' : '量が少なめ'); $('controls').innerHTML = ''; });
+  if (both() && G.okBtn && !G.done) add('これで出す', () => { G.done = true; G.hands = {}; G.tiltT = G.mTiltT = 0; G.idle = 0; const e = Math.max(0, G.line - G.mug); mark('serve', e < 0.07 ? 2 : e < 0.15 ? 1 : 0, e < 0.07 ? '量ぴたり' : '量が少なめ'); $('controls').innerHTML = ''; });
   if (G.step !== 'end') rig()?.controls(add);
   if (G.step === 'end') { add('もう一度', start); add('次の客', () => { oi = (oi + 1) % ORDERS.length; start(); }); }
 }
@@ -150,7 +150,7 @@ function update(dt) {
     else if (G.mug > 0 && G.mFlow <= 0.02) {
       G.idle += dt; if (G.mug < G.line - 0.25 && !two && !ptr && every('more', 2)) pop('もう少し', VW / 2, 60);
       if (!G.done && !two && G.mug >= G.line - 0.25 && !ptr && G.idle > 0.35) { G.done = true; G.idle = 0; const e = Math.abs(G.mug - G.line); mark('serve', e < 0.045 ? 2 : e < 0.11 ? 1 : 0, e < 0.045 ? 'ぴたり' : G.mug > G.line ? '多め' : '少なめ'); }
-      if (G.done && two && G.idle > 0.8 && G.marks.fin === undefined) { const d = G.milk / Math.max(0.01, G.mug) - order().milk, e = Math.abs(d); G.off = Math.sign(d); mark('fin', e < 0.05 ? 2 : e < 0.12 ? 1 : 0, e < 0.05 ? '割合ぴたり' : d > 0 ? '牛乳多め' : '牛乳少なめ'); G.idle = 0.4; }
+      if (G.done && two && G.idle > 0.8 && G.marks.fin === undefined) { const d = G.milk / Math.max(G.line, G.mug) - order().milk, e = Math.abs(d); G.off = Math.sign(d); mark('fin', e < 0.05 ? 2 : e < 0.12 ? 1 : 0, e < 0.05 ? '割合ぴたり' : d > 0 ? '牛乳多め' : '牛乳少なめ'); G.idle = 0.4; }
       else if (G.done && G.idle > (G.menu === 'plain' || two ? 1 : 0.7)) { G.done = false; G.idle = 0; G.tilt = G.mTilt = 0; const next = { wiener: 'cream' }[G.menu]; if (next) go(next); else served(); }
     }
   }
@@ -209,15 +209,14 @@ function overlay() {
   if (s === 'press' && G.lid >= 1 && G.timeAt === null) { dial(36, 42, G.steep, NAMES.time, order().time, '浸す時間'); if (third(G.steep) === order().time) txt('いまだ', 36, 66, '#ffe27a', 12); }
   if (s === 'serve' && G.menu !== 'aulait' && G.mug < 0.03 && !ptr) { txt('↓ なぞって傾ける', 96, 200 + Math.sin(T * 5) * 2, '#fff1b0', 12); }
   if (s === 'serve' && !both() && !G.done && Math.abs(G.mug + G.flow * 0.03 - G.line) < 0.055) txt('いまだ', 96, 40, '#ffe27a', 15);
-  /* 左が牛乳、右がコーヒーで、境目は中身の割合。後からどちらを足しても、境目が金色の印へ寄せられる。
-     下の細い線は入っている量 */
+  /* 左から牛乳、右からコーヒーが伸びて、金色の印で出会えばちょうどいい。
+     ぶつかった後は、足したほうが相手を押して境目が動く */
   if (both()) {
-    const x = 26, y = 30, w = 140, o = x + w * order().milk, at = (v) => x + w * clamp(v / 1.02), m = G.mug > 0.005 ? w * clamp(G.milk / G.mug) : 0;
-    g.fillStyle = '#1c0d07e0'; g.fillRect(x - 8, y - 20, w + 16, 48); g.fillStyle = '#5d4638'; g.fillRect(x, y, w, 10);
-    if (G.mug > 0.005) { g.fillStyle = '#9a4f22'; g.fillRect(x + m, y, w - m, 10); g.fillStyle = '#fbf3e2'; g.fillRect(x, y, m, 10); }
+    const x = 26, y = 30, w = 140, o = x + w * order().milk, full = Math.max(G.line, G.mug), m = (w * G.milk) / full, k = (w * (G.mug - G.milk)) / full;
+    g.fillStyle = '#1c0d07e0'; g.fillRect(x - 8, y - 20, w + 16, 38); g.fillStyle = '#5d4638'; g.fillRect(x, y, w, 10);
+    g.fillStyle = '#9a4f22'; g.fillRect(x + w - k, y, k, 10); g.fillStyle = '#fbf3e2'; g.fillRect(x, y, m, 10);
     g.fillStyle = '#ffce5a'; g.fillRect(o - 1.5, y - 5, 3, 20); txt('▼', o, y - 5, '#ffce5a', 9);
     txt('牛乳', x + 12, y - 7, '#fbf3e2', 10); txt('コーヒー', x + w - 21, y - 7, '#e9a063', 10);
-    g.fillStyle = '#5d4638'; g.fillRect(x + 16, y + 18, w - 16, 4); g.fillStyle = '#d9a94e'; g.fillRect(x + 16, y + 18, Math.max(0, at(G.mug) - x - 16), 4); g.fillStyle = '#ffce5a'; g.fillRect(at(G.line) - 1, y + 15, 2, 10); txt('量', x + 6, y + 24, '#efe4c8', 9);
     if (!G.done) { const b = Math.sin(T * 5) * 2; txt('↓ 牛乳', 40, 204 + b, G.hands.milk ? '#ffe27a' : '#fff1b0', 12); txt('↓ コーヒー', 148, 204 + b, G.hands.coffee ? '#ffe27a' : '#fff1b0', 12); }
   }
   if (s === 'cream') { const left = clamp(1 - G.piped / 150); g.fillStyle = '#1c0d07c0'; g.fillRect(36, 208, 120, 6); g.fillStyle = G.piped > 110 ? '#d0603f' : '#fff3dc'; g.fillRect(36, 208, 120 * left, 6); txt(G.cover >= 0.95 ? '指をはなす' : `覆えた所 ${Math.round(G.cover * 100)}%`, 96, 203, '#efe4c8', 10); if (!G.piped) { const a = T * 3, p = project(MUG.x + Math.cos(a) * 16, 42, MUG.z + Math.sin(a) * 16); txt('●', p.x, p.y + 3, '#c0702c', 9); txt('円を描く', 96, 30, '#fff1b0', 12); } }
