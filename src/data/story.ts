@@ -13,6 +13,20 @@ export const days: string[][] = [
   ['noboru', 'hal', 'theo', 'yuno'],
 ];
 
+/** 一日の始まり。灯りをつけ、札を返すと、客が来る。 */
+export const opening = {
+  dark: ['朝。店の中は、まだ薄暗い。', '二日目の朝。店の中は、まだ薄暗い。', '三日目の朝。店の中は、まだ薄暗い。'],
+  light: '灯りをつける',
+  sign: '灯りがついた。あとは札を返せば、開店だ。',
+  open: '札を「営業中」に返す',
+  opened: '開店。',
+  plate: ['準備中', '営業中'],
+};
+/** 客の出入りの間に出す一行 */
+export const waitingFor = '……';
+export const coming = 'ドアベルが鳴った。';
+export const going = '足音が、扉の向こうへ遠ざかっていく。';
+
 export const inami = { name: 'イナミ', color: '#5a4a2a' };
 
 /** はじめての来店。順に表示する。 */

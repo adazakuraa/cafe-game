@@ -16,6 +16,8 @@ export type View = {
   notebook: { id: string; text: string }[];
   tell: ((ids: string[]) => void) | null;
   status: string; time: number; map: text.Outcome | null; empty?: boolean;
+  /** 開店の支度。dark=灯りをつける前、sign=札を返す前 */
+  phase?: 'dark' | 'sign';
 };
 
 const KEY = 'cafe-story';
@@ -63,6 +65,15 @@ export function createStory(show: (view: View) => void) {
     pass(s, 30);
     save();
     arrive();
+  }
+
+  /** 開店の支度。客はこのあとに来る */
+  function opening(): void {
+    const scene = { name: '', empty: true };
+    const first = text.days[s.day][0];
+    say(first, ['n', text.opening.dark[s.day]], [[text.opening.light, () => {
+      say(first, ['n', text.opening.sign], [[text.opening.open, next]], { ...scene, phase: 'sign' });
+    }]], { ...scene, phase: 'dark' });
   }
 
   function arrive(): void {
@@ -140,18 +151,21 @@ export function createStory(show: (view: View) => void) {
     const line = over ? '閉店。試作はここまでです。' : `静かになったので、看板を下ろした。${page}`;
     const choices: View['choices'] = over ? [['はじめから遊び直す', restart]] : [['あしたの店を開ける', () => {
       s.day += 1; s.time = text.OPEN; s.queue = [...text.days[s.day]]; s.visited = false;
-      next();
+      save();
+      opening();
     }]];
     say(text.days[s.day][0], ['n', line], choices, { name: '', empty: true, status: `${s.day + 1}日目　閉店`, time: text.CLOSE });
   }
 
   function restart(): void {
     s = fresh();
-    next();
+    try { localStorage.removeItem(KEY); } catch { /* 同上 */ }
+    opening();
   }
 
   return {
-    start: () => (s.guest ? arrive() : next()),
+    hasSave: () => { try { return localStorage.getItem(KEY) !== null; } catch { return false; } },
+    start: () => (s.guest ? arrive() : s.time === text.OPEN ? opening() : next()),
     refresh: () => show(last),
     restart,
   };

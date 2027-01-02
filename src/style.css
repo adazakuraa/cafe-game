@@ -54,3 +54,40 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 .tell { position: sticky; bottom: 0; flex: none; min-height: 44px; border: 1.5px solid var(--brass); border-radius: 22px; background: var(--brass); color: var(--ink); }
 .tell:disabled { background: #4a2d20; color: var(--paper); }
 .memo li:has(button) { list-style: none; margin-left: -14px; }
+
+/* タイトル画面: 手帳の表紙。絵は縦に合わせ、左右だけが切れる */
+.title { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #2a130b; display: flex; justify-content: center; }
+.title[hidden], .plate[hidden] { display: none; }
+.title img { position: absolute; top: 0; left: 50%; height: 100%; width: auto; min-width: 100%; object-fit: cover; translate: -50% 0; }
+.cover { position: relative; height: 100%; aspect-ratio: 390 / 844; max-width: 100%; flex: none; container-type: size; rotate: -1.7deg; }
+.cover h1 { position: absolute; top: 26%; left: -5cqw; right: 0; margin: 0; text-align: center; font: 700 9.4cqh/1 'Kaisei Decol', serif; letter-spacing: -.03em; color: #e3b662; white-space: nowrap; text-shadow: 0 .2cqh 0 #4a160d, 0 -.1cqh 0 #4a160d; }
+.cover h1 i { font-style: normal; font-size: 1.32em; margin: 0 -.03em; }
+.cover h1 small { display: flex; align-items: center; justify-content: center; gap: 1.4cqh; margin-bottom: 1.4cqh; font-size: 3.4cqh; letter-spacing: .35em; text-indent: .35em; }
+.cover h1 small::before, .cover h1 small::after { content: ''; width: 6cqh; height: .45cqh; border-block: 1px solid #d9a650; }
+.cover nav { position: absolute; left: -5cqw; right: 0; bottom: 9.5%; display: grid; justify-items: center; }
+.cover nav div { display: flex; }
+.cover nav button { min-width: 132px; min-height: 48px; padding: 0; border: 0; background: none; color: #f0cd86; font-size: 16px; letter-spacing: .12em; text-indent: .12em; text-shadow: 0 1px 2px #2a0905; }
+.cover nav div button { min-width: 36cqw; }
+.cover nav .first { position: relative; min-width: min(200px, 66cqw); font-size: 19px; }
+.cover nav .first::before, .cover nav .first::after { content: ''; position: absolute; top: 50%; left: 6px; width: 8px; height: 8px; margin-top: -4px; background: #d9a650; rotate: 45deg; }
+.cover nav .first::after { left: auto; right: 6px; }
+.cover nav button:hover { color: #fff0c8; }
+.title dialog { width: min(300px, 86vw); padding: 22px; border: 2px solid var(--brass); border-radius: 6px; background: var(--wood); color: var(--paper); }
+.title dialog[open] { display: grid; gap: 12px; }
+.title dialog::backdrop { background: rgba(10, 4, 2, .6); }
+.title dialog p { margin: 0; line-height: 1.7; }
+.title dialog > button, .title dialog .switch button { min-height: 44px; border: 1.5px solid var(--brass); border-radius: 4px; background: #4a2d20; color: var(--paper); font-size: 15px; }
+.title dialog .switch button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
+
+.black { position: absolute; inset: 0; z-index: 9; background: #000; opacity: 0; pointer-events: none; transition: opacity .55s; }
+.black.on { opacity: 1; pointer-events: auto; }
+
+/* 扉の札。返すと「営業中」になる */
+.plate { position: absolute; left: 50%; top: 40%; width: 190px; height: 92px; margin-left: -95px; padding: 0; border: 0; background: none; transform-style: preserve-3d; transform: perspective(700px); transition: transform .9s cubic-bezier(.45, 0, .25, 1.25), opacity .3s; animation: hang .4s ease-out; }
+.plate::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 92px; height: 92px; margin: 0 0 -46px -46px; border: 3px solid #b98d48; border-right: 0; border-bottom: 0; rotate: 45deg; }
+.plate span { position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 3px solid var(--brass); border-radius: 6px; box-shadow: inset 0 0 0 4px #5a3320, inset 0 0 0 5px var(--brass), 0 10px 22px rgba(0, 0, 0, .5); background: #5a3320; color: var(--paper); font: 700 32px 'Kaisei Decol', serif; letter-spacing: .1em; text-indent: .1em; }
+.plate span + span { transform: rotateY(180deg); background: var(--paper); color: #8c3a30; box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px #8c3a30, 0 10px 22px rgba(0, 0, 0, .5); }
+.plate.open { transform: perspective(700px) rotateY(180deg); }
+.plate.away { opacity: 0; }
+@keyframes hang { from { opacity: 0; translate: 0 -16px; } }
+@media (prefers-reduced-motion: reduce) { .plate, .black { transition-duration: .01s; animation: none; } }

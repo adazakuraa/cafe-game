@@ -59,9 +59,12 @@ export function createMood(kit: Kit, scene: THREE.Scene) {
   }
 
   return {
-    set(on: boolean, lampPower: number) {
+    /** level は灯りの明るさ(0 で消灯) */
+    set(on: boolean, lampPower: number, level: number) {
       extras.visible = on;
-      spot.intensity = on ? 5 + lampPower * 0.8 : 0;
+      spot.intensity = on ? (5 + lampPower * 0.8) * level : 0;
+      shaft.material.opacity = 0.1 * level;
+      dust.material.opacity = 0.7 * level;
     },
     update(time: number) {
       const position = geometry.getAttribute('position');

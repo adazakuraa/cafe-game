@@ -94,7 +94,7 @@ export function createCafe(canvas: HTMLCanvasElement) {
   add(box(0.022, 0.42, 0.022, brass), -0.115, 0.23, 0, siphon);
   add(box(0.115, 0.02, 0.02, brass), -0.062, 0.265, 0, siphon);
   add(cylinder(0.034, 0.044, 0.042, brass), 0, 0.052, 0, siphon);
-  add(new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.044, 10), new THREE.MeshBasicMaterial({ color: 0xffb84a })), 0, 0.095, 0, siphon);
+  const flame = add(new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.044, 10), new THREE.MeshBasicMaterial({ color: 0xffb84a })), 0, 0.095, 0, siphon);
   add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 24, 16), glass), 0, 0.178, 0, siphon);
   add(cylinder(0.066, 0.066, 0.066, mat(0x7a3c1a, { roughness: 0.2 })), 0, 0.148, 0, siphon);
   add(cylinder(0.076, 0.042, 0.16, glass), 0, 0.358, 0, siphon);
@@ -130,10 +130,11 @@ export function createCafe(canvas: HTMLCanvasElement) {
   guestCanvas.width = 96; guestCanvas.height = 128;
   const guest = plane(guestCanvas, guestTexture('yuno', 'normal'));
   const guestY = 1.03 + (64 - 104) * -PX;
-  add(guest, 0.06, guestY, -0.8);
+  const SEAT = { x: 0.06, z: -0.8 };
+  add(guest, SEAT.x, guestY, SEAT.z);
   guest.receiveShadow = false;
 
-  buildLamp(kit);
+  const setLamp = buildLamp(kit);
   const lamp = add(new THREE.PointLight(0xffb45c, 5, 6, 1.6), 0, 2.7, -0.4);
   const counterLamp = add(new THREE.PointLight(0xffa860, 1.5, 3, 1.8), -0.9, 1.7, 0.5);
 
@@ -149,6 +150,14 @@ export function createCafe(canvas: HTMLCanvasElement) {
   // 窓から差し込む逆光
   const rim = add(new THREE.PointLight(0xffa050, 3, 4, 1.5), -0.6, 2.1, -1.7);
 
+  // 店を開ける前に窓から入る光と、扉が開いた間だけ差す外の光(扉は画面の右の外)
+  const windowLight = new THREE.SpotLight(0xffffff, 0, 8, 0.7, 0.9, 1.1);
+  windowLight.position.set(0, 3, -2.2);
+  windowLight.target.position.set(0, 0.9, 0.3);
+  scene.add(windowLight, windowLight.target);
+  const doorLight = add(new THREE.PointLight(0xffffff, 0, 5, 1.4), 1.9, 1.9, -1.1);
+  let daylight = { color: 0xffffff, power: 0 };
+
   const mood = createMood(kit, scene);
 
   function setTime(id: TimeId, at?: number): void {
@@ -159,28 +168,96 @@ export function createCafe(canvas: HTMLCanvasElement) {
     outside.material.map = viewTexture(id);
     outside.material.needsUpdate = true;
     rain.visible = t.rain;
+    daylight = { morning: { color: 0xdfe9ff, power: 14 }, evening: { color: 0xffc48a, power: 11 }, night: { color: 0x9db8ec, power: 5 }, rain: { color: 0x9db8ec, power: 5 } }[id];
+    windowLight.color.set(daylight.color);
+    doorLight.color.set(daylight.color);
   }
 
   /** 店内の明かり。shadowed はまわりを落として灯りの下に光を集める */
+  let lightMode: [boolean, boolean] = [true, true];
+  /** 灯りの明るさ。0 は店を開ける前 */
+  let level = 1;
   function setLight(shadowed: boolean, blurred: boolean): void {
+    lightMode = [shadowed, blurred];
     sun.color.set(LIGHT.warm); sun.intensity = LIGHT.sunPower * (shadowed ? 0.45 : 1);
     rim.color.set(LIGHT.warm); rim.intensity = LIGHT.sunPower * 1.2 * (shadowed ? 1.3 : 1);
     hemisphere.color.set(LIGHT.ambient); hemisphere.intensity = LIGHT.ambientPower * (shadowed ? 0.38 : 1);
     lamp.intensity = LIGHT.lamp * (shadowed ? 0.35 : 1);
     counterLamp.intensity = LIGHT.lamp * 0.35 * (shadowed ? 0.4 : 1);
     (guest.material as THREE.MeshStandardMaterial).emissiveIntensity = shadowed ? 0.07 : 0.2;
-    mood.set(shadowed, LIGHT.lamp);
+    for (const light of [sun, rim, lamp, counterLamp]) light.intensity *= level;
+    hemisphere.intensity *= 1.5 - 0.5 * level;
+    hemisphere.color.lerp(new THREE.Color(daylight.color), (1 - level) * 0.7);
+    windowLight.intensity = daylight.power * (1 - level);
+    flame.visible = level > 0.5;
+    setLamp(level);
+    mood.set(shadowed, LIGHT.lamp, level);
     post.setMood(shadowed, blurred);
   }
 
   function setGuest(id: GuestId, expr: Expr, visible = true) {
-    guest.visible = visible;
+    walk?.end();
+    guest.visible = cup.visible = visible;
+    seat();
     const material = guest.material as THREE.MeshStandardMaterial;
     material.map = material.emissiveMap = guestTexture(id, expr);
     drink.color.set(['yuno', 'tokiwa', 'olga'].includes(id) ? 0xc4621f : 0x4a2210); // お茶の客と珈琲の客
   }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // 客の出入り。画面の右の外から歩いてきて、カウンターの席に座る。
+  type Walk = { leaving: boolean; start: number; from: number; step: number; sat: boolean; on: { step: (n: number) => void; sit: () => void }; end: () => void };
+  let walk: Walk | null = null;
+  const STEPS = 5, STEP_MS = 360, SIT_MS = 380;
+  const seat = () => { guest.position.x = SEAT.x; guest.position.z = SEAT.z; guest.scale.x = 1; guest.rotation.z = 0; lift = 0; };
+  let lift = 0; // 立っている間の高さ
+  function place(k: number): void {
+    // k は 0=画面の外 1=席の前
+    const ease = 1 - (1 - k) ** 1.5;
+    guest.position.x = THREE.MathUtils.lerp(walk!.from, SEAT.x, ease);
+    guest.position.z = THREE.MathUtils.lerp(-1.6, SEAT.z, ease);
+    lift = 0.04 + 0.1 * ease + Math.abs(Math.sin(k * STEPS * Math.PI)) * PX * 2.5;
+    lift = Math.round(lift / (PX / 2)) * (PX / 2); // ドットの刻みで動かす
+    guest.rotation.z = Math.sin(k * STEPS * Math.PI) * 0.022;
+    guest.scale.x = 1 - 0.16 * Math.min(1, (1 - k) * 4); // 歩く間は少し横を向く
+  }
+  function animateWalk(ms: number): void {
+    if (!walk) return;
+    walk.start ||= ms;
+    const t = ms - walk.start, total = STEPS * STEP_MS;
+    const moving = walk.leaving ? t - SIT_MS * 0.6 : t;
+    const k = THREE.MathUtils.clamp(moving / total, 0, 1);
+    const n = Math.floor(k * STEPS);
+    if (moving > 0 && n !== walk.step && n < STEPS) { walk.step = n; walk.on.step(n); }
+    if (walk.leaving) {
+      if (moving <= 0) lift = 0.14 * Math.max(0, t / (SIT_MS * 0.6));
+      else place(1 - k);
+      if (k >= 1) { guest.visible = false; walk.end(); }
+      return;
+    }
+    place(k);
+    if (k < 1) return;
+    if (!walk.sat) { walk.sat = true; walk.on.sit(); }
+    const down = (t - total) / SIT_MS;
+    lift = 0.14 * Math.max(0, 1 - down * down);
+    guest.rotation.z = 0;
+    if (down >= 1) walk.end();
+  }
+  /** 客が入ってくる、または出ていく。終わると解決する */
+  function move(leaving: boolean, on: Walk['on']): Promise<void> {
+    walk?.end();
+    if (!leaving) guest.visible = true;
+    if (still.matches) { guest.visible = !leaving; return Promise.resolve(); }
+    return new Promise((done) => {
+      const edge = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * (3.65 + 1.6) + 0.65;
+      walk = { leaving, start: 0, from: edge, step: -1, sat: false, on, end: () => { walk = null; seat(); done(); } };
+      if (!leaving) place(0);
+    });
+  }
+  /** 扉が開いている間の光。0 から 1 */
+  let door = 0, doorTo = 0;
+  let levelTo = 1;
 
   new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -201,7 +278,14 @@ export function createCafe(canvas: HTMLCanvasElement) {
 
   renderer.setAnimationLoop((ms) => {
     const t = still.matches ? 0 : ms / 1000;
-    guest.position.y = guestY + (Math.sin(t * 1.4) > 0.6 ? -PX : 0);
+    animateWalk(ms);
+    door += (doorTo - door) * 0.12;
+    doorLight.intensity = door * (1 + daylight.power * 0.4);
+    if (level !== levelTo) {
+      level = Math.abs(levelTo - level) < 0.02 || still.matches ? levelTo : level + (levelTo - level) * 0.14;
+      setLight(...lightMode);
+    }
+    guest.position.y = guestY + lift + (!walk && Math.sin(t * 1.4) > 0.6 ? -PX : 0);
     rain.position.y = -((t * 2.2) % 0.5);
     steam.forEach((s, i) => {
       const k = (t * 0.28 + i / steam.length) % 1;
@@ -226,5 +310,24 @@ export function createCafe(canvas: HTMLCanvasElement) {
     if (kind) { drawMap(mapCanvas, kind); mapTexture.needsUpdate = true; }
   }
 
-  return { setTime, setGuest, setLight, setMap };
+  return {
+    setTime, setGuest, setLight, setMap,
+    /** 客を見せる準備。席に着くまで一杯は出さない */
+    prepare(id: GuestId) { setGuest(id, 'normal', false); },
+    enter: (on: Walk['on']) => move(false, on),
+    leave(on: Walk['on']) { cup.visible = false; return move(true, on); },
+    /** 出入りの途中なら、すぐ終わらせる */
+    skip() {
+      const leaving = walk?.leaving;
+      walk?.end();
+      if (leaving) guest.visible = false;
+    },
+    serve() { cup.visible = true; },
+    door(open: boolean) { doorTo = open ? 1 : 0; },
+    /** 店の灯り。すぐ変えるか、ふわっとつけるか */
+    lights(on: boolean, now = false) {
+      levelTo = on ? 1 : 0;
+      if (now) { level = levelTo; setLight(...lightMode); }
+    },
+  };
 }
