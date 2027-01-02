@@ -11,7 +11,7 @@ export { AFTER, CREAM, milkPose };
 export const VW = 192, VH = 224;
 kit.setSize(288, 336);
 renderer.localClippingEnabled = true;
-const root = new THREE.Group();
+export const root = new THREE.Group();
 root.position.y = -52;
 scene.add(root);
 
@@ -66,7 +66,7 @@ root.add(kettle);
 const KREST = new THREE.Vector3(2, 7, -62);
 const trivet = group(cyl(25, 27, 6, std(0x2a2523, { metalness: 0.6, roughness: 0.5 }), 0, 3, 0), ring(18, 1.4, std(0xff5a1c, { emissive: 0xff4a10, emissiveIntensity: 1.2 }), 6.4));
 trivet.position.set(KREST.x, 0, KREST.z); root.add(trivet);
-const hot = makeStream(root), brown = makeStream(root), drops = makeDrops(root);
+const hot = makeStream(root), brown = makeStream(root); export const drops = makeDrops(root);
 
 /* ── フレンチプレス ── */
 export const PRESS = { x: 62, z: 10, r: 27, lip: 100, line: 66 };
@@ -82,7 +82,7 @@ const rod = group(cyl(1.7, 1.7, 100, steel, 0, 50, 0), cyl(26.5, 26.5, 2.4, stee
 press.add(vol, pglass, pframe, phandle, lid, rod);
 /* 浮いた粉のかたまり */
 export const CLUMPS = Array.from({ length: 30 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 30) * 23; return { x: Math.cos(a) * r, z: Math.sin(a) * r, wet: 0 }; });
-const bed = makeBed(26.6, 11); press.add(bed.mesh);
+const bed = makeBed(26.6, 8); press.add(bed.mesh);
 
 /* ── 砂時計 ── */
 const SAND = new THREE.Vector3(118, 0, -26);
@@ -100,7 +100,7 @@ const cupful = makeLiquid(21.7, 4, 51);
 let inner = MUGS[0].in;
 /* マグを取り替える。液体も器の内側の形に合わせる */
 export function setMug(i) { const d = MUGS[i]; inner = d.in; shape.clear(); shape.add(...d.make()); cupful.mesh.geometry = new THREE.LatheGeometry([...inner.map(([x, y]) => new THREE.Vector2(Math.max(0, x - 0.3), y - 27.5)), new THREE.Vector2(0, inner.at(-1)[1] - 27.5)], 64); }
-setMug(5);
+setMug(0);
 mug.add(cupful.mesh); mug.position.set(MUG.x, 0, MUG.z); root.add(mug);
 
 /* ── 客 ── */
@@ -112,10 +112,10 @@ export function setGuest(canvas) {
 }
 
 /* ── カメラ ── */
-const VIEWS = {
+export const rigs = {}; // プレスを使わない淹れ方(rigs.js)が自分を登録する
+export const VIEWS = {
   bean: [[-118, 30, -4], 500, 42], mill: [[-112, 46, 52], 340, 52], pour: [[42, 50, -14], 430, 44],
   press: [[66, 92, 0], 500, 26], serve: [[-21, 46, 20], 330, 50], end: [[-24, 34, 0], 520, 20],
-  show: [[-20, 52, 6], 440, 30], // 候補の見本を撮る用
   cream: [[-23, 46, 22], 300, 82], brandy: [[-20, 58, 20], 330, 40], flame: [[-22, 56, 20], 300, 36],
 };
 const cam = { t: new THREE.Vector3(...VIEWS.bean[0]), d: VIEWS.bean[1], p: VIEWS.bean[2] };
@@ -207,18 +207,18 @@ export function render(G, dt, t) {
   const spin = (G.tilt - lastTilt) / Math.max(dt, 0.004); lastTilt = G.tilt; brew.slosh.vx += spin * dt * 3.2; brew.slosh.vx += (G.v || 0) * (Math.random() - 0.5) * dt * 6;
   if (G.step === 'press' && G.v > 0.9) brew.slosh.amp = Math.max(brew.slosh.amp, 0.5);
   brew.set(ax, pose.surf - 52, pose.z, dt, t);
-  const done = ss === 'serve' || after || ss === 'end'; brew.u.ext.value = done ? 1.3 : ss === 'press' ? Math.min(1.3, 0.12 + G.steep * 1.3 + G.plunge * 0.5) : 0.02 + G.water * 0.1;
+  const done = ss === 'serve' || after || ss === 'end'; brew.u.ext.value = done ? 1.3 : ss === 'press' ? Math.min(1.3, 0.34 + G.steep * 0.95 + G.plunge * 0.5) : 0.1 + G.water * 0.22;
   brew.u.thin.value.set(['#b9743a', '#a25a28', '#8a4520'][G.bean ?? 1]); brew.u.deep.value.set(c).multiplyScalar(0.8);
-  const tint = done ? 1 : ss === 'press' ? Math.min(1, 0.12 + G.steep * 1.5 + G.plunge) : G.water * 0.12; brew.u.thin.value.lerpColors(WATER, tmpC.copy(brew.u.thin.value), tint); if (ss === 'pour') brew.u.deep.value.set('#a8814f');
-  brew.u.span.value = Math.max(8, vol_); brew.u.foam.value = ss === 'pour' ? 0.12 : ss === 'press' ? 0.3 * G.steep : done ? 0.5 : 0.9 * (1 - G.plunge * 0.6);
+  const tint = done ? 1 : ss === 'press' ? 1 : Math.min(1, 0.55 + G.water * 0.45); brew.u.thin.value.lerpColors(WATER, tmpC.copy(brew.u.thin.value), tint);
+  brew.u.span.value = Math.max(8, vol_); brew.u.foam.value = ss === 'pour' ? 0.5 : ss === 'press' ? 0.5 * (1 - G.plunge) : done ? 0.5 : 0.9 * (1 - G.plunge * 0.6);
   vol.visible = G.water > 0.02 && ss !== 'end';
   const late = ss === 'press' || done;
-  /* 粉は底に沈んだまま。成分だけが下から立ちのぼる */
-  bed.mesh.visible = G.ground >= 1 && G.beanT >= 1 && !done; bed.mesh.position.y = 8;
-  bed.paint(CLUMPS); bed.u.t.value = t; bed.u.bloom.value = 0; bed.u.dark.value = ss === 'press' ? G.steep : 0;
+  /* 粉はガスをふくんで湯に浮き、厚い層になる。押すと網の下について沈む */
+  bed.mesh.visible = G.ground >= 1 && G.beanT >= 1 && !done;
+  bed.mesh.position.y = Math.min(surfaceY + 0.6, surfaceY - G.plunge * (surfaceY - 12)) - 2.6 + (G.water < 0.02 ? 3 : 0);
+  bed.paint(CLUMPS); bed.u.t.value = t; bed.u.bloom.value = THREE.MathUtils.smoothstep(G.water, 0.12, 0.6) * (ss === 'press' ? 1 - G.steep * 0.5 : 1); bed.u.dark.value = ss === 'press' ? G.steep : 0;
   bed.u.hit.value.set(hot.p1.x, 0, hot.p1.z); bed.u.amp.value = Math.min(1, brew.slosh.amp);
   bed.u.dry.value.set(['#b07a48', '#8f5a34', '#6a4028'][G.bean ?? 1]); bed.u.damp.value.set(['#6b4022', '#4f2c18', '#3a2014'][G.bean ?? 1]);
-  brew.u.rise.value = done ? 0 : 1; brew.u.wet.value = bed.u.wet.value; brew.u.dry.value.copy(bed.u.dry.value); brew.u.damp.value.copy(bed.u.damp.value); brew.u.bed.value = ss === 'pour' ? Math.min(1, Math.exp(-(surfaceY - 13) / 26)) : 0;
   lid.visible = rod.visible = late; lid.position.y = rod.visible ? (1 - G.lid) * 40 : 0;
   rod.position.y = surfaceY + 2 - G.plunge * (surfaceY - 12) + (1 - G.lid) * 40;
   /* 砂時計 */
@@ -240,8 +240,8 @@ export function render(G, dt, t) {
   drops.update(dt);
   for (const o of [...JARS, mill, press]) o.visible = ss !== 'end'; kettle.visible = trivet.visible = ss !== 'end'; cloth.visible = ss !== 'end';
   guest.visible = ss === 'end';
+  const own = rigs[G.menu]; mug.visible = !own; for (const r of Object.values(rigs)) r.group.visible = r === own;
+  if (own) { for (const o of [mill, press, kettle, trivet, hg, mbeans]) o.visible = false; own.render(dt, t); } else mbeans.visible = true;
   extras.update(G, cupY, dt, t);
   stage.end();
 }
-
-export { press };
