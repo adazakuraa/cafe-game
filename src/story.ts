@@ -78,7 +78,7 @@ export function createStory(show: (view: View) => void) {
   function opening(note?: View['note']): void {
     const scene = { name: '', empty: true };
     const first = text.days[s.day][0];
-    say(first, ['n', text.opening.dark[s.day]], [[text.opening.light, () => {
+    say(first, ['n', ''], [[text.opening.light, () => {
       say(first, ['n', ''], [[text.opening.open, next]], { ...scene, phase: 'sign' });
     }]], { ...scene, phase: 'dark', note });
   }
