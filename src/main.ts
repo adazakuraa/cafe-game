@@ -4,7 +4,10 @@ import { createCafe, times, type TimeId } from './scene/cafe';
 import { guests } from './data/guests';
 
 const state: { time: TimeId; guest: GuestId; node: string } = { time: 'evening', guest: 'yuno', node: 'start' };
-let shadowed = true;
+const looks = {
+  full: '光と影', sharp: 'ぼけなし', old: '今まで',
+};
+let look: keyof typeof looks = 'full';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -44,7 +47,8 @@ try {
 function render(): void {
   const guest = guests[state.guest];
   const node = guest.nodes[state.node];
-  cafe?.setTime(state.time, shadowed);
+  cafe?.setTime(state.time);
+  cafe?.setLight(look !== 'old', look === 'full');
   cafe?.setGuest(state.guest, node.expr);
   canvas.setAttribute('aria-label', `カフェの店内、${times[state.time].label}。カウンターの向こうに${guest.name}がいる`);
 
@@ -55,9 +59,8 @@ function render(): void {
 
   $('.times').replaceChildren(...(Object.keys(times) as TimeId[]).map((id) =>
     button(times[id].label, id === state.time, () => { state.time = id; render(); })));
-  $('.looks').replaceChildren(
-    button('光と影', shadowed, () => { shadowed = true; render(); }),
-    button('今まで', !shadowed, () => { shadowed = false; render(); }));
+  $('.looks').replaceChildren(...(Object.keys(looks) as (keyof typeof looks)[]).map((id) =>
+    button(looks[id], id === look, () => { look = id; render(); })));
   $('.tabs').replaceChildren(...(Object.keys(guests) as GuestId[]).map((id) =>
     button(guests[id].name, id === state.guest, () => { state.guest = id; state.node = 'start'; render(); })));
   $('.choices').replaceChildren(...node.choices.map(([label, next]) =>

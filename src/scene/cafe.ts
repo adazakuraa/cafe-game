@@ -11,15 +11,15 @@ import { radialGlow, toTexture, wood } from './textures';
 
 export type TimeId = 'morning' | 'evening' | 'night' | 'rain';
 
-export const times: Record<TimeId, {
-  label: string; clock: [number, number]; sun: number; sunPower: number;
-  ambient: number; ambientPower: number; lamp: number; rain: boolean;
-}> = {
-  morning: { label: '朝', clock: [8, 0], sun: 0xfff0d0, sunPower: 2.0, ambient: 0xcfe0e0, ambientPower: 1.1, lamp: 1.5, rain: false },
-  evening: { label: '夕方', clock: [17, 30], sun: 0xff9a55, sunPower: 2.0, ambient: 0xd0b0b0, ambientPower: 1.15, lamp: 5, rain: false },
-  night: { label: '月夜', clock: [21, 10], sun: 0x8c93e6, sunPower: 1.2, ambient: 0x6a6ab0, ambientPower: 0.7, lamp: 6, rain: false },
-  rain: { label: '雨の夜', clock: [21, 10], sun: 0x7c93d6, sunPower: 1.1, ambient: 0x5a6aa0, ambientPower: 0.65, lamp: 7, rain: true },
+/** 時間帯で変わるのは時計と窓の外だけ。店の明かりはいつも同じ。 */
+export const times: Record<TimeId, { label: string; clock: [number, number]; rain: boolean }> = {
+  morning: { label: '朝', clock: [8, 0], rain: false },
+  evening: { label: '夕方', clock: [17, 30], rain: false },
+  night: { label: '月夜', clock: [21, 10], rain: false },
+  rain: { label: '雨の夜', clock: [21, 10], rain: true },
 };
+
+const LIGHT = { warm: 0xffc08a, sunPower: 1.7, ambient: 0xd4bcb0, ambientPower: 1.1, lamp: 5 };
 
 const PX = 0.0128; // ドット1つの大きさ
 
@@ -150,29 +150,26 @@ export function createCafe(canvas: HTMLCanvasElement) {
 
   const mood = createMood(kit, scene);
 
-  function setTime(id: TimeId, shadowed = true): void {
+  function setTime(id: TimeId): void {
     const t = times[id];
     const [h, m] = t.clock;
     room.hour.rotation.z = -(((h % 12) + m / 60) / 12) * Math.PI * 2;
     room.minute.rotation.z = -(m / 60) * Math.PI * 2;
     outside.material.map = viewTexture(id);
     outside.material.needsUpdate = true;
-    sun.color.set(t.sun); sun.intensity = t.sunPower;
-    rim.color.set(t.sun); rim.intensity = t.sunPower * 1.2;
-    hemisphere.color.set(t.ambient); hemisphere.intensity = t.ambientPower;
-    lamp.intensity = t.lamp; counterLamp.intensity = t.lamp * 0.35;
     rain.visible = t.rain;
-    // 光と影: まわりの明るさを落とし、灯りの下に光を集める
-    if (shadowed) {
-      sun.intensity *= 0.45;
-      rim.intensity *= 1.3;
-      hemisphere.intensity *= 0.38;
-      lamp.intensity *= 0.35;
-      counterLamp.intensity *= 0.4;
-    }
+  }
+
+  /** 店内の明かり。shadowed はまわりを落として灯りの下に光を集める */
+  function setLight(shadowed: boolean, blurred: boolean): void {
+    sun.color.set(LIGHT.warm); sun.intensity = LIGHT.sunPower * (shadowed ? 0.45 : 1);
+    rim.color.set(LIGHT.warm); rim.intensity = LIGHT.sunPower * 1.2 * (shadowed ? 1.3 : 1);
+    hemisphere.color.set(LIGHT.ambient); hemisphere.intensity = LIGHT.ambientPower * (shadowed ? 0.38 : 1);
+    lamp.intensity = LIGHT.lamp * (shadowed ? 0.35 : 1);
+    counterLamp.intensity = LIGHT.lamp * 0.35 * (shadowed ? 0.4 : 1);
     (guest.material as THREE.MeshStandardMaterial).emissiveIntensity = shadowed ? 0.07 : 0.2;
-    mood.set(shadowed, t.lamp);
-    post.setMood(shadowed);
+    mood.set(shadowed, LIGHT.lamp);
+    post.setMood(shadowed, blurred);
   }
 
   function setGuest(id: GuestId, expr: Expr) {
@@ -214,5 +211,5 @@ export function createCafe(canvas: HTMLCanvasElement) {
     post.render(t);
   });
 
-  return { setTime, setGuest };
+  return { setTime, setGuest, setLight };
 }

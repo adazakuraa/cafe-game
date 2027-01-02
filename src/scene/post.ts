@@ -18,15 +18,17 @@ const blur = {
       return r * 7.0;
     }
     void main(){
-      float r = radius(dist(vUv));
+      float here = dist(vUv);
+      float r = radius(here);
       vec3 sum = texture2D(color, vUv).rgb; float total = 1.0;
-      for (int i = 1; i < 32; i++) {
-        float a = float(i) * 2.39996, k = sqrt(float(i) / 32.0);
-        vec2 uv = vUv + vec2(cos(a), sin(a)) * k * 7.0 * texel;
-        // 手前のぼけは周りにはみ出し、くっきりした物の色は背景へにじまない
-        float w = step(k * 7.0, max(r, radius(dist(uv))) + 0.01);
-        if (dist(uv) > dist(vUv)) w *= step(k * 7.0, r + 0.5);
-        sum += texture2D(color, uv).rgb * w; total += w;
+      if (r > 0.3) {
+        // 自分のぼけ幅の中を細かく拾う。手前の物(客)の色は背景へにじませない
+        for (int i = 1; i < 64; i++) {
+          float a = float(i) * 2.39996, k = sqrt(float(i) / 64.0);
+          vec2 uv = vUv + vec2(cos(a), sin(a)) * k * r * texel;
+          float w = dist(uv) < here - 0.5 ? 0.0 : 1.0;
+          sum += texture2D(color, uv).rgb * w; total += w;
+        }
       }
       gl_FragColor = vec4(sum / total, 1.0);
     }`,
@@ -46,7 +48,7 @@ const finish = {
 };
 
 export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1) });
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
   const composer = new EffectComposer(renderer);
   const blurPass = new ShaderPass(blur, 'unused');
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.4, 0.5, 0.94);
@@ -59,8 +61,8 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   return {
     bloom,
     /** 奥を強くぼかし、周辺を沈める */
-    setMood(on: boolean) {
-      blurPass.uniforms.back.value.set(...(on ? ([0.7, 2.2, 0.55] as const) : ([1.1, 4.5, 0.25] as const)));
+    setMood(on: boolean, blurred = true) {
+      blurPass.uniforms.back.value.set(...(on ? ([0.6, 2.0, blurred ? 0.34 : 0] as const) : ([1.1, 4.5, 0.25] as const)));
       finishPass.uniforms.vignette.value = on ? 0.7 : 0.55;
     },
     setSize(width: number, height: number, ratio: number) {
