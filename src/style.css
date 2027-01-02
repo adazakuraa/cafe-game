@@ -1,12 +1,13 @@
-:root { --ink: #2c1e18; --paper: #efe4c8; --wood: #33201a; --brass: #c39447; }
+/* Kaisei Decol はタイトルの題名だけに使う */
+:root { --font: 'DotGothic16', sans-serif; --ink: #2c1e18; --paper: #efe4c8; --wood: #33201a; --brass: #c39447; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #1c120f; }
-body { display: flex; justify-content: center; font-family: 'Zen Kaku Gothic New', sans-serif; color: var(--paper); }
+body { display: flex; justify-content: center; font-family: var(--font); color: var(--paper); }
 #app { position: relative; width: 100%; max-width: 480px; height: 100dvh; display: flex; flex-direction: column; background: var(--wood); }
 .stage { position: relative; flex: 0 1 min(134vw, 643px); min-height: 0; }
 .stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
 .nogl { margin: 80px 24px; }
-button { font: inherit; font-weight: 700; cursor: pointer; }
+button { font: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 
 .toggle { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 8px; min-width: 56px; min-height: 40px; border: 1.5px solid var(--brass); border-radius: 20px; background: rgba(44, 30, 24, .75); color: var(--paper); font-size: 13px; }
@@ -19,8 +20,8 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 
 /* 二重線の枠(古い喫茶店の品書き風) */
 .box { position: relative; margin-top: 10px; padding: 20px 18px 15px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 4px; box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px #8a6a3f, 0 0 0 2px var(--brass); }
-.name { position: absolute; top: -14px; left: 14px; padding: 3px 18px; border: 2px solid var(--brass); color: #fff7e4; font-family: 'Kaisei Decol', serif; font-size: 15px; }
-.line { margin: 0; font-family: 'Shippori Mincho', serif; font-size: 17px; line-height: 1.7; }
+.name { position: absolute; top: -14px; left: 14px; padding: 3px 18px; border: 2px solid var(--brass); color: #fff7e4; font-family: var(--font); font-size: 15px; }
+.line { margin: 0; font-family: var(--font); font-size: 16px; line-height: 1.7; }
 .choices { display: flex; flex-direction: column; gap: 8px; }
 .choices button { min-height: 48px; padding: 8px 16px; text-align: left; border: 1.5px solid #8a6a3f; border-radius: 4px; background: #4a2d20; color: var(--paper); font-size: 15px; }
 
@@ -28,24 +29,28 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 @media (max-height: 700px) {
   .talk { min-height: 290px; }
   .box { padding: 18px 14px 11px; }
-  .line { font-size: 15px; line-height: 1.6; }
+  .line { font-size: 16px; line-height: 1.6; }
   .choices { gap: 6px; }
   .choices button { min-height: 44px; font-size: 14px; }
 }
 
 .memo { margin: 0; padding: 4px 6px 4px 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.6; }
-.line small { display: block; margin-top: 4px; font: 500 12px 'Zen Kaku Gothic New', sans-serif; color: #7a5a30; }
+.line small { display: block; margin-top: 4px; font: 13px var(--font); color: #7a5a30; }
 .choices.many { gap: 6px; }
 .choices.many button { min-height: 40px; padding: 4px 16px; font-size: 14px; }
 
 .status { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 8px; display: flex; align-items: center; min-height: 40px; white-space: nowrap; padding: 3px 14px; border: 1.5px solid var(--brass); border-radius: 20px; background: rgba(44, 30, 24, .8); font-size: 13px; font-variant-numeric: tabular-nums; }
 .box[hidden], .status[hidden], .name[hidden], .tell[hidden] { display: none; }
-.memo button { width: 100%; text-align: left; font-weight: 500; font-size: 13px; line-height: 1.5; padding: 6px 8px; border: 1.5px solid #8a6a3f; border-radius: 4px; background: #4a2d20; color: var(--paper); }
+.memo button { width: 100%; text-align: left; font-size: 13px; line-height: 1.5; padding: 6px 8px; border: 1.5px solid #8a6a3f; border-radius: 4px; background: #4a2d20; color: var(--paper); }
 .memo button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
 .tell { position: sticky; bottom: 0; flex: none; min-height: 44px; border: 1.5px solid var(--brass); border-radius: 22px; background: var(--brass); color: var(--ink); }
 .home { flex: none; min-height: 40px; border: 0; background: none; color: var(--paper); text-decoration: underline; font-size: 13px; }
 .tell:disabled { background: #4a2d20; color: var(--paper); }
 .memo li:has(button) { list-style: none; margin-left: -14px; }
+.line { white-space: pre-line; }
+.line, .choices button, .memo li, .memo button { word-break: auto-phrase; line-break: strict; text-wrap: pretty; }
+/* ドットの書体は太さが一つ。偽の太字は潰れるので作らせない */
+body, button { font-weight: 400; font-synthesis: none; }
 
 /* タイトル画面: 手帳の表紙。絵は縦に合わせ、左右だけが切れる */
 .title { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #2a130b; display: flex; justify-content: center; }
@@ -75,7 +80,7 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 
 .black { position: absolute; inset: 0; z-index: 9; background: #000; opacity: 0; pointer-events: none; transition: opacity .55s; }
 .black.on { opacity: 1; pointer-events: auto; }
-.black button { width: 100%; height: 100%; display: grid; place-content: center; gap: 28px; padding: 32px; border: 0; background: none; color: var(--paper); font: 500 17px/2 'Shippori Mincho', serif; word-break: auto-phrase; text-wrap: balance; }
+.black button { width: 100%; height: 100%; display: grid; place-content: center; gap: 28px; padding: 32px; border: 0; background: none; color: var(--paper); font: 16px/2 var(--font); word-break: auto-phrase; text-wrap: balance; }
 .black button small { font-size: 12px; opacity: .6; }
 
 /* 扉の札。返すと「営業中」になる */
@@ -83,7 +88,7 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 .plate::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + 45px); width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #d9a650; z-index: 1; }
 /* 紐は札の両面につけて、札と一緒に回す */
 .plate span::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 72px; height: 72px; margin: 0 0 -36px -36px; border: 3px solid #b98d48; border-right: 0; border-bottom: 0; rotate: 45deg; }
-.plate span { transform: perspective(700px) rotateY(0deg); transition: transform .9s cubic-bezier(.45, 0, .25, 1.25); position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 3px solid var(--brass); border-radius: 6px; box-shadow: inset 0 0 0 4px #5a3320, inset 0 0 0 5px var(--brass), 0 10px 22px rgba(0, 0, 0, .5); background: #5a3320; color: var(--paper); font: 700 24px 'Kaisei Decol', serif; letter-spacing: .1em; text-indent: .1em; }
+.plate span { transform: perspective(700px) rotateY(0deg); transition: transform .9s cubic-bezier(.45, 0, .25, 1.25); position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 3px solid var(--brass); border-radius: 6px; box-shadow: inset 0 0 0 4px #5a3320, inset 0 0 0 5px var(--brass), 0 10px 22px rgba(0, 0, 0, .5); background: #5a3320; color: var(--paper); font: 24px var(--font); letter-spacing: .1em; text-indent: .1em; }
 .plate span + span { transform: perspective(700px) rotateY(180deg); background: var(--paper); color: #8c3a30; box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px #8c3a30, 0 10px 22px rgba(0, 0, 0, .5); }
 .plate.open span { transform: perspective(700px) rotateY(-180deg); }
 .plate.open span + span { transform: perspective(700px) rotateY(0deg); }

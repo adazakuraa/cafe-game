@@ -1,4 +1,5 @@
 import './style.css';
+import { wrap } from './wrap';
 import type { GuestId } from './art/figures';
 import { createCafe } from './scene/cafe';
 import { createStory, type View } from './story';
@@ -202,7 +203,7 @@ function renderStory(): void {
   name.hidden = !view.name;
   name.textContent = view.name;
   name.style.background = view.color;
-  $('.line').textContent = view.line;
+  $('.line').textContent = wrap(view.line);
   $<HTMLElement>('.box').hidden = !view.line;
   if (view.small) $('.line').append(Object.assign(document.createElement('small'), { textContent: view.small }));
   $('.choices').replaceChildren(...view.choices.map(([label, run]) => button(label, null, () => { picked = []; run(); })));
