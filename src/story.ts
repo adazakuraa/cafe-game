@@ -3,7 +3,7 @@ import type { Expr, GuestId } from './art/figures';
 import { guests } from './data/guests';
 import { scripts, type Say } from './data/scripts';
 import * as text from './data/story';
-import { orders, pours, type Order } from './data/orders';
+import { orders, type Order } from './data/orders';
 
 type Saved = {
   day: number; time: number; queue: string[]; guest: string | null;
@@ -42,6 +42,10 @@ export function createStory(show: (view: View) => void, brew: (order: Order & { 
   let s = fresh();
   if (!TEST) try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* 保存できない場所では、開いている間だけ覚える */ }
   let last: View;
+
+  // 注文の無い客は来ない(前の版の記録に残っていても飛ばす)
+  s.queue = s.queue.filter((who) => orders[who]);
+  if (s.guest && !orders[s.guest]) s.guest = null;
 
   /** 続きから始められるのは、客と客の間と、客が座った場面 */
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 同上 */ } };
@@ -92,27 +96,21 @@ export function createStory(show: (view: View) => void, brew: (order: Order & { 
 
   function arrive(): void {
     const who = s.guest!;
-    if (who === 'inami') return s.served ? visit() : pour(who, ['n', text.inami.ask], visit);
+    if (who === 'inami') return s.served ? visit() : take(who, ['n', text.inami.ask], (line) => say(who, line, [['……', visit]]));
     const changed = s.day === 2 && (who === 'noboru' || who === 'hal');
     const hello = changed ? text.after[who as 'noboru' | 'hal'][s.outcome ?? 'none'] : scripts[who].hello;
     if (s.served) serve(who, hello);
-    else if (orders[who]) take(who, hello);
-    else pour(who, hello, () => serve(who, pours[who].thanks!));
-  }
-
-  /** 淹れる画面のない客。出すまでカップは無い */
-  function pour(who: string, hello: Say, then: () => void): void {
-    say(who, hello, [[pours[who].give, () => { s.served = true; save(); then(); }]], { cup: false });
+    else take(who, hello, (line) => serve(who, line));
   }
 
   /** 注文を聞いて淹れる。出来は出したあとのひと言に出る。話の進み方は変わらない */
-  function take(who: string, hello: Say): void {
+  function take(who: string, hello: Say, then: (line: Say) => void): void {
     const order = orders[who], waiting = { cup: false };
     say(who, hello, [[text.order.ask, () => say(who, order.ask, [[text.order.make, () => {
-      void brew({ ...order, id: who, name: scripts[who].name }).then((stars) => {
+      void brew({ ...order, id: who, name: who === 'inami' ? text.inami.name : scripts[who].name }).then((stars) => {
         s.served = true;
         save();
-        serve(who, stars === null ? ['n', text.order.plain] : order.reply[stars >= 3 ? 0 : stars === 2 ? 1 : 2]);
+        then(stars === null ? ['n', text.order.plain] : order.reply[stars >= 3 ? 0 : stars === 2 ? 1 : 2]);
       });
     }]], waiting)]], waiting);
   }

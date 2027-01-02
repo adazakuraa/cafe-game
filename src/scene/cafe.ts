@@ -104,7 +104,7 @@ export function createCafe(canvas: HTMLCanvasElement) {
   const cup = add(new THREE.Group(), 0, TOP, -0.44);
   add(cylinder(0.11, 0.095, 0.014, porcelain), 0, 0.007, 0, cup);
   add(cylinder(0.065, 0.048, 0.09, porcelain), 0, 0.06, 0, cup);
-  const drink = mat(0x5e2c12, { roughness: 0.15 });
+  const drink = mat(0x4a2210, { roughness: 0.15 });
   add(cylinder(0.056, 0.056, 0.004, drink), 0, 0.106, 0, cup);
   add(new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.009, 8, 16), porcelain), 0.072, 0.062, 0, cup);
   const steamMap = radialGlow('rgba(255,248,232,.5)');
@@ -203,8 +203,6 @@ export function createCafe(canvas: HTMLCanvasElement) {
     seat();
     const material = guest.material as THREE.MeshStandardMaterial;
     material.map = material.emissiveMap = guestTexture(id, expr);
-    drink.color.set(id === 'riku' ? 0xbfd6dc : ['yuno', 'tokiwa', 'olga'].includes(id) ? 0xc4621f : 0x4a2210); // 水、お茶、珈琲の客
-    steam.forEach((s) => { s.visible = id !== 'riku'; }); // 水に湯気は立たない
   }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
