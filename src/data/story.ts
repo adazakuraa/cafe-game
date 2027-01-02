@@ -32,6 +32,9 @@ export const waitingFor = '……';
 export const coming = 'ドアベルが鳴った。';
 export const going = '足音が、扉の向こうへ遠ざかっていく。';
 
+/** 注文を受けて淹れる客との間で使う文 */
+export const order = { ask: '注文をうかがう', make: '淹れる', plain: 'どうも。' };
+
 export const inami = { name: 'イナミ', color: '#5a4a2a' };
 
 /** はじめての来店。順に表示する。 */

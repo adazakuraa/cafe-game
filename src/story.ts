@@ -3,11 +3,12 @@ import type { Expr, GuestId } from './art/figures';
 import { guests } from './data/guests';
 import { scripts, type Say } from './data/scripts';
 import * as text from './data/story';
+import { orders, type Order } from './data/orders';
 
 type Saved = {
   day: number; time: number; queue: string[]; guest: string | null;
   notes: string[]; heard: string[]; done: string[];
-  outcome: text.Outcome | null; met: boolean; visited: boolean; reported: boolean;
+  outcome: text.Outcome | null; met: boolean; visited: boolean; reported: boolean; served: boolean;
 };
 
 export type View = {
@@ -16,6 +17,8 @@ export type View = {
   notebook: { id: string; text: string }[];
   tell: ((ids: string[]) => void) | null;
   status: string; time: number; map: text.Outcome | null; empty?: boolean;
+  /** 注文を聞いて、まだ出していない間は false */
+  cup?: boolean;
   /** 店の支度。dark=灯りをつける前、sign=開店の前、closing=閉店の前、closed=最後の日の閉店後 */
   phase?: 'dark' | 'sign' | 'closing' | 'closed';
   /** 朝になる前の暗い画面に出す文 */
@@ -26,7 +29,7 @@ export type View = {
 const TEST = import.meta.env.MODE === 'closing';
 const KEY = TEST ? 'cafe-story-closing' : 'cafe-story';
 const fresh = (): Saved => ({
-  day: 0, time: text.OPEN, queue: [...text.days[0]], guest: null, notes: [], heard: [], done: [], outcome: null, met: false, visited: false, reported: false,
+  day: 0, time: text.OPEN, queue: [...text.days[0]], guest: null, notes: [], heard: [], done: [], outcome: null, met: false, visited: false, reported: false, served: false,
   ...(TEST ? { time: text.CLOSE - 30, queue: [], guest: 'yuno', met: true, visited: true } : {}),
 });
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -34,7 +37,8 @@ const clock = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2,
 const pass = (s: { time: number }, minutes: number) => { s.time = Math.min(s.time + minutes, text.CLOSE); };
 const faces = { n: 'normal', s: 'smile', u: 'surprise' } as const;
 
-export function createStory(show: (view: View) => void) {
+/** brew は淹れる画面。星の数(淹れずに出したら null)を返す */
+export function createStory(show: (view: View) => void, brew: (order: Order & { id: string; name: string }) => Promise<number | null>) {
   let s = fresh();
   if (!TEST) try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* 保存できない場所では、開いている間だけ覚える */ }
   let last: View;
@@ -70,6 +74,7 @@ export function createStory(show: (view: View) => void) {
     else if (s.time < text.CLOSE && s.queue.length) s.guest = s.queue.shift()!;
     if (!s.guest) return close();
     pass(s, 30);
+    s.served = false;
     save();
     arrive();
   }
@@ -87,7 +92,21 @@ export function createStory(show: (view: View) => void) {
     const who = s.guest!;
     if (who === 'inami') return visit();
     const changed = s.day === 2 && (who === 'noboru' || who === 'hal');
-    serve(who, changed ? text.after[who as 'noboru' | 'hal'][s.outcome ?? 'none'] : scripts[who].hello);
+    const hello = changed ? text.after[who as 'noboru' | 'hal'][s.outcome ?? 'none'] : scripts[who].hello;
+    if (orders[who] && !s.served) take(who, hello);
+    else serve(who, hello);
+  }
+
+  /** 注文を聞いて淹れる。出来は出したあとのひと言に出る。話の進み方は変わらない */
+  function take(who: string, hello: Say): void {
+    const order = orders[who], waiting = { cup: false };
+    say(who, hello, [[text.order.ask, () => say(who, order.ask, [[text.order.make, () => {
+      void brew({ ...order, id: who, name: scripts[who].name }).then((stars) => {
+        s.served = true;
+        save();
+        serve(who, stars === null ? ['n', text.order.plain] : order.reply[stars >= 3 ? 0 : stars === 2 ? 1 : 2]);
+      });
+    }]], waiting)]], waiting);
   }
 
   /** いつもの客との場面 */

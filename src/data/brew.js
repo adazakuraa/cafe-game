@@ -1,4 +1,4 @@
-/* メニューと注文と文章。正解は bean 0浅 1中 2深 / grind 0粗 1中 2細 / temp 0熱 1中 2ぬるい / time 0短 1中 2長。
+/* 淹れる画面のメニューと文章。注文は orders.ts。正解は bean 0浅 1中 2深 / grind 0粗 1中 2細 / temp 0熱 1中 2ぬるい / time 0短 1中 2長。
    line はコーヒーを注ぐ目安の高さ、milk は牛乳の割合 */
 export const MENUS = {
   plain: { name: 'プレーン', line: 0.8, memo: '' },
@@ -20,29 +20,6 @@ export const RIG = {
     say: { much: { bald: 'アイスが泳いでおる。', yuno: '少しでよかったのに。溶けてしまうわ。', theo: 'コーヒー、多いですね。' }, less: { bald: '少ないな。', yuno: 'もう少し欲しかったわ。', theo: 'もっとコーヒーがかかってるのがよかったです。' }, tamp: { bald: '粉の固め方が甘いな。味がばらけておる。', yuno: '粉の固め方が雑だわ。', theo: 'ちょっと、えぐいかも。' }, cover: { bald: '片側だけ苦い。', yuno: '半分は、ただのアイスよ。', theo: 'こっち側、かかってないですね。' } },
   },
 };
-export const ORDERS = [
-  { menu: 'plain', id: 'bald', o: '雨の日みたいに、重くて苦いのを。', bean: 2, grind: 2, temp: 0, time: 2 },
-  { menu: 'plain', id: 'theo', o: '目の覚める、酸味のあるやつを。軽めで。', bean: 0, grind: 0, temp: 2, time: 0 },
-  { menu: 'plain', id: 'yuno', o: 'どこにも寄らない、真ん中の一杯を。', bean: 1, grind: 1, temp: 1, time: 1 },
-  { menu: 'plain', id: 'bald', o: '苦いのは要るが、重いのは困る。', bean: 2, grind: 0, temp: 0, time: 0 },
-  { menu: 'plain', id: 'theo', o: '果物みたいな酸味を、重たく濃く。', bean: 0, grind: 2, temp: 2, time: 2 },
-  { menu: 'aulait', id: 'theo', o: 'カフェオレを半々で。牛乳に負けない濃さがいいです。', bean: 2, grind: 2, temp: 0, time: 2, milk: 0.5 },
-  { menu: 'aulait', id: 'yuno', o: '牛乳たっぷりのカフェオレを。やさしい味にして。', bean: 1, grind: 1, temp: 1, time: 1, milk: 0.68 },
-  { menu: 'wiener', id: 'yuno', o: 'クリームを蓋みたいに乗せて。下は苦くて重たいのを。', bean: 2, grind: 2, temp: 0, time: 2 },
-  { menu: 'wiener', id: 'theo', o: 'ふわふわのクリームのを。コーヒーは苦くて軽めで。', bean: 2, grind: 0, temp: 0, time: 0 },
-  { menu: 'turk', id: 'bald', o: '砂で沸かしたのを。砂糖は要らん。', sugar: 0 },
-  { menu: 'turk', id: 'yuno', o: 'トルコのを。お砂糖は一杯だけ。', sugar: 1 },
-  { menu: 'turk', id: 'theo', o: '砂のコーヒー、うんと甘くしてください。', sugar: 3, more: true },
-  { menu: 'lever', id: 'yuno', o: 'アイスに、濃いのをほんの少しだけかけて。', amt: 0 },
-  { menu: 'lever', id: 'bald', o: 'アイスとコーヒーを、ほどよく。', amt: 1 },
-  { menu: 'lever', id: 'theo', o: 'アイスが溺れるくらい、コーヒーたっぷりで。', amt: 2 },
-];
-export const WHO = { bald: 'バルド', theo: 'テオ', yuno: 'ユノ' };
-/* 仕上げが外れたときの一言。[足りない, 行きすぎ] */
-export const FIN_SAY = {
-  aulait: { theo: ['牛乳、もうちょっと欲しかったです。', '牛乳がかなり多いですね。'], yuno: ['牛乳たっぷりと言ったのに。', 'これではほとんど牛乳よ。'] },
-  wiener: { yuno: ['蓋に穴があいているわ。', '盛りすぎよ。埋もれてしまうわ。'], theo: ['クリーム、すき間がありますね。', 'わっ、クリームの山ですね。'] },
-};
 export const HINT_FIN = {
   tmix: '粉を入れ、好みの数だけ砂糖をタッチ。最後に水をタッチすると火にかける',
   sand: '押さえると砂に埋まる。下へなぞるほど深く、早く沸く。泡が金色まで盛り上がったら指をはなす',
@@ -51,4 +28,61 @@ export const HINT_FIN = {
   pull: '下へなぞってレバーを引くと、コーヒーが出る。量が金色になったら指をはなす',
   drizzle: '淹れたコーヒーをアイスにかける。指でなぞって、全体にまんべんなく',
   cream: 'マグの上を押さえたまま、円を描いてクリームを絞る。全体を覆ったら指をはなす',
+};
+
+export const NAMES = { bean: ['浅煎り', '中煎り', '深煎り'], grind: ['粗め', '中くらい', '細かめ'], temp: ['熱め', 'ふつう', 'ぬるめ'], time: ['短め', 'ふつう', '長め'] };
+export const LABEL = { bean: '豆', grind: '挽き目', temp: '湯の熱さ', time: '時間' };
+export const HINT = {
+  bean: '客の好みに合う豆の瓶をタッチ',
+  mill: '調節ねじで粗さを決めて、ハンドルをぐるぐる回す。一定の調子で回すと香りが立つ',
+  pour: '湯は少しずつ冷めていく。金色の所で、挽いた粉を指で押さえて湯をかける。粉がふくらんで浮いてくる。全体をぬらして、真鍮の輪まで',
+  press: '砂時計が金色の頃合いになったら、ボタンを押す',
+  serve: '画面を下へなぞるとプレスが傾く。八分目で「いまだ」と出たら指をはなす',
+  end: '',
+};
+/* 工程の出来の呼び名と、画面の常設の文 */
+export const SKILL = { mill: '挽き', pour: '湯', serve: '注ぎ' };
+export const MEMO = '重い → 細かく・長く / 軽い → 粗く・短く\n苦い → 深煎り・熱め / 酸味 → 浅煎り・ぬるめ';
+export const UI = { memo: '手帖:', give: 'お客さんに出す', skip: '淹れずに出す' };
+/* 操作中に手元へ出す短い言葉 */
+export const TEXT = {
+  pressBtn: '押して抽出する',
+  justRight: 'ちょうどいい',
+  serveBtn: 'これで出す',
+  mugOk: '量ぴたり',
+  mugLow: '量が少なめ',
+  tooFast: '速すぎ! 豆が焼ける',
+  goodPace: 'いい調子',
+  slow: 'ゆっくり',
+  mill: '挽き',
+  gap: 'すき間あり',
+  tooMuchCream: '盛りすぎ',
+  cream: 'クリーム',
+  dry: 'ぬれ残り',
+  tooMuch: '入れすぎ',
+  pour: '注ぎ',
+  almost: 'もう少し',
+  exact: 'ぴたり',
+  more: '多め',
+  less: '少なめ',
+  ratioOk: '割合ぴたり',
+  milkMore: '牛乳多め',
+  milkLess: '牛乳少なめ',
+  covered: '覆えた!',
+  ground: '挽き終わり',
+  untilEmpty: '豆がなくなるまで',
+  spin: 'ぐるぐる回す',
+  powder: '挽いた粉',
+  waterTemp: '湯の熱さ',
+  upTo: 'ここまで ▶',
+  now: 'いまだ',
+  soak: '浸す時間',
+  tiltHint: '↓ なぞって傾ける',
+  milk: '牛乳',
+  coffee: 'コーヒー',
+  milkDown: '↓ 牛乳',
+  coffeeDown: '↓ コーヒー',
+  release: '指をはなす',
+  coveredRate: '覆えた所',
+  circle: '円を描く',
 };

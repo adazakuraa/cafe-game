@@ -1,5 +1,6 @@
 /* 道具と液体の音。湯は実際の録音、ほかは物の鳴り方(部分音・粒・摩擦)から組み立てる。 */
 import { SOUNDS } from './sounds.js';
+import { soundOn } from '../sound';
 let ac, out, room; const loops = {}, bufs = {};
 const R = Math.random, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 function make(sec, f) { const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * sec), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = f(i / ac.sampleRate, i); return b; }
@@ -13,7 +14,10 @@ function loop(name, buf, nodes, end) {
 const level = (name, v, k = 0.05) => loops[name]?.g.gain.setTargetAtTime(v, ac.currentTime, k);
 const glide = (p, v) => p.setTargetAtTime(v, ac.currentTime, 0.08);
 
+/** 画面を閉じている間は、鳴りっぱなしの音も止める */
+export const sleep = () => { ac?.suspend(); };
 export function wake() {
+  if (!soundOn()) return;
   if (ac) { ac.resume(); return; }
   try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(ac.destination);

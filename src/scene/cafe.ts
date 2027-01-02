@@ -281,7 +281,9 @@ export function createCafe(canvas: HTMLCanvasElement) {
     post.setSize(w, h, Math.min(devicePixelRatio, 2));
   }).observe(canvas);
 
+  let paused = false; // 上に淹れる画面がある間は描かない
   renderer.setAnimationLoop((ms) => {
+    if (paused) return;
     const t = still.matches ? 0 : ms / 1000;
     animateWalk(ms);
     door += (doorTo - door) * 0.12;
@@ -333,7 +335,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
       walk?.end();
       if (leaving) guest.visible = false;
     },
-    serve() { cup.visible = true; },
+    serve(on = true) { cup.visible = on; },
+    pause(on: boolean) { paused = on; },
     door(open: boolean) { doorTo = open ? 1 : 0; },
     /** カーテン。閉めるときと、途中からのときは、すぐ変える */
     curtains(open: boolean, now = false) {

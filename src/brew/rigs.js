@@ -4,7 +4,7 @@ import { kit } from './stage3d.js';
 import { stream } from './liquid.js';
 import { MUG, VIEWS, root, drops, rigs, pick, project } from './hand-scene.js';
 import { makeDemitasse } from './mugs.js';
-import { RIG } from './menus.js';
+import { RIG } from '../data/brew.js';
 const { THREE, std, steel, brass, mesh, group, lathe, ring, tex, glassMat } = kit;
 const copper = std(0xb8683c, { metalness: 0.9, roughness: 0.3, side: THREE.DoubleSide }), wood = std(0x4a2614, { roughness: 0.5 }), white = std(0xe9e1d0, { roughness: 0.4, side: THREE.DoubleSide }), blue = std(0x4a78a8), coffee = std(0x2c1208, { roughness: 0.15 }), steel2 = Object.assign(steel.clone(), { side: THREE.DoubleSide });
 const rod = (r, h, m, x = 0, y = 0, z = 0) => mesh(new THREE.CylinderGeometry(r, r, h, 40), m, x, y, z), box = (w, h, d, m, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z);

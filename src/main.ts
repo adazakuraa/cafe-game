@@ -6,6 +6,7 @@ import { createStory, type View } from './story';
 import { coming, going, opening, waitingFor } from './data/story';
 import { play } from './sound';
 import { createCurtain, createTitle } from './title';
+import { brew } from './brew';
 
 let picked: string[] = [];
 let view: View | undefined;
@@ -176,7 +177,7 @@ async function present(next: View): Promise<void> {
     if (gone()) return;
     await wait(250);
     if (gone()) return;
-    cafe?.serve(); play('cup');
+    if (next.cup !== false) { cafe?.serve(); play('cup'); }
     await wait(350);
     if (gone()) return;
   }
@@ -197,6 +198,7 @@ function renderStory(): void {
   if (!view || busy) return;
   setScene(view);
   cafe?.setGuest(view.guest, view.expr, !view.empty);
+  if (view.cup === false) cafe?.serve(false);
   canvas.setAttribute('aria-label', `カフェの店内。${view.status}`);
 
   const name = $<HTMLElement>('.name');
@@ -247,8 +249,14 @@ pocket.addEventListener('click', () => {
 $('.home').addEventListener('click', () => { closeSheets(); void curtain(() => { settle(); title.open(); }); });
 
 const story = createStory((next) => {
+  // 出したばかりの一杯は、置く音をつける
+  const served = view?.cup === false && next.cup !== false;
   view = next;
   void present(next);
+  if (served) play('cup');
+}, async (order) => {
+  cafe?.pause(true);
+  try { return await brew(app, order); } finally { cafe?.pause(false); }
 });
 const curtain = createCurtain(app);
 const title = createTitle(app, curtain, {
