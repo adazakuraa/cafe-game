@@ -83,6 +83,6 @@ export function clockFace(): THREE.Texture {
     g.fillStyle = '#e9ddbd'; g.fillRect(0, 0, 48, 48);
     g.fillStyle = '#3a2016';
     for (let i = 0; i < 12; i++) g.fillRect(Math.round(23 + Math.cos((i / 6) * Math.PI) * 18), Math.round(23 + Math.sin((i / 6) * Math.PI) * 18), 2, 2);
-    g.fillRect(23, 10, 2, 15); g.fillRect(23, 23, 11, 2);
-  }));
+      }));
 }
+
