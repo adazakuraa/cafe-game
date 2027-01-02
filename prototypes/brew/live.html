@@ -2,8 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>手で淹れるプレス(味を追う)</title>
-<meta name="claude:search" content="フレンチプレスで珈琲を手で淹れる小さなゲーム。豆をミルで挽き、湯を注ぎ、泡を混ぜ、押し下げる。操作のたびに味の点が動くので、客の言葉が指す味を狙う。最後はカップの線にぴたりと注ぐ。">
+<title>手で淹れるプレス</title>
+<meta name="claude:search" content="フレンチプレスで珈琲を手で淹れる小さなゲーム。豆をミルで挽き、湯を注ぎ、泡を混ぜ、押し下げる。操作のたびに香りの言葉が変わるので、客の言葉が指す味を狙う。最後はマグカップの線にぴたりと注ぐ。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--ink:#2c1e18;--paper:#efe4c8;--wood:#33201a;--brass:#c39447}
@@ -30,7 +30,7 @@ p.note{font-size:12px;line-height:1.7;opacity:.85}
 <div class="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="c" width="768" height="800" aria-label="淹れる手元"></canvas><div id="result" hidden></div></div>
 <p id="hint" aria-live="polite"></p>
 <button id="act"></button>
-<p class="note">右上が味の地図です。客の言葉に合う場所へ点を運びます。地図の下の帯は、客の「身の乗り出し」。近いほど伸びます。</p>
+<p class="note">客の言葉に合う味を目指します。画面の上の「香り」が、手を動かすたびに変わります。</p>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
 <script>
@@ -71,14 +71,15 @@ function taste(){const[,bx,by]=BEANS[S.bean];let x=bx,y=by;
  if(S.turns>0){x+=.24*(S.grind-.45);y+=.3*(S.grind-.45)}
  if(S.tempAt!==null){x+=.42*(S.tempAt-.65);if(S.water>.1)y-=(S.water-.75)*.75;x+=.018*S.steep-.1;y+=.024*S.steep-.12;y+=Math.min(S.stir,2.5)*.06}
  return[clamp(x),clamp(y)]}
-const closeness=()=>{const p=taste(),q=ORDERS[oi].g;return clamp(1-Math.hypot(p[0]-q[0],p[1]-q[1])/.5)};
+/* 今の味を、香りの言葉で知らせる */
+const sense=()=>{const[x,y]=taste();return[x<.2?'すっぱい':x<.4?'明るい酸味':x<.6?'まろやか':x<.8?'ほろ苦い':'苦い',y<.2?'とても軽い':y<.4?'軽やか':y<.6?'ほどよいコク':y<.8?'どっしり':'とろりと重い'].join('・')};
 const STEPS={
  bean:['豆の瓶をタッチして選ぶ。点の出発地が決まる','この豆にする'],
  grind:['ハンドルを指で回して挽く。ほどよい速さだと香りが立つ。速すぎると熱で雑味。長く挽くほど細かく、苦く重くなる','挽き終わり'],
  pour:['長押しで湯を注ぐ。すぐ注ぐと熱くて苦め、少し待つと穏やかで酸味寄り。線より多いと軽くなる','おして注ぐ'],
  steep:['浸すほど苦く重くなる。蓋の上で指を回すとコクが増すが、回しすぎは雑味。頃合いで押しはじめる','押しはじめる'],
  plunge:['指で下へ。押し切るまで抽出は進む。蓋が指に追いつかないほど急ぐと雑味。細挽きほど重い',null],
- serve:['長押しでカップへ。線でぴたり。はなしても少し落ちる','おして注ぐ'],
+ serve:['長押しでマグへ。線でぴたり。はなしても少し落ちる','おして注ぐ'],
  end:['','次の客']};
 function ui(){const[h,b]=STEPS[S.step];$('hint').textContent=h;$('act').textContent=b||'指で下へ押す';$('act').disabled=!b}
 function go(step){S.step=step;S.time=0;tone(700,.1,'triangle',.08,1000);navigator.vibrate?.(10);ui()}
@@ -88,7 +89,7 @@ function act(on){held=on;if(!on)return;wake();
  else if(S.step==='steep')go('plunge');
  else if(S.step==='end'){oi=(oi+1)%ORDERS.length;start()}}
 function finish(){const p=taste(),q=ORDERS[oi].g,d=Math.hypot(p[0]-q[0],p[1]-q[1]);
- const a=Math.round(clamp(1-Math.max(0,d-.06)/.35)*60),b=Math.round(clamp(S.aroma/2.5)*15),m=Math.round(clamp(S.mud)*25),e=Math.abs(S.serve-.8),f=S.serve>1?0:e<.015?25:e<.04?18:e<.09?9:0;
+ const a=Math.round(clamp(1-Math.max(0,d-.06)/.35)*60),b=Math.round(clamp(S.aroma/2.5)*15),m=Math.round(clamp(S.mud)*25),e=Math.abs(S.serve-.8),f=S.serve>1?0:e<.025?25:e<.06?18:e<.12?9:0;
  const total=Math.max(0,a+b+f-m);S.perfect=f===25;
  const dx=q[0]-p[0],dy=q[1]-p[1],w=[];if(Math.abs(dx)>.08)w.push(dx>0?'もっと苦くても':'もっと酸味があっても');if(Math.abs(dy)>.08)w.push(dy>0?'もっと重くても':'もっと軽くても');
  const line=d<.09&&m<8?'「……これだ。これが飲みたかった」':m>=12?'「味はともかく、雑味があるな」':w.length?`「${w.join('、')}よかった」`:'「悪くない」';
@@ -121,16 +122,6 @@ function update(dt){S.time+=dt;S.speed*=Math.exp(-dt*3);
  if(S.step==='serve'){if(held)S.flow=Math.min(1,Math.max(.3,S.flow+dt*.9));else S.flow*=Math.exp(-dt/.14);
   S.serve+=S.flow*dt*.36;if(S.flow>.05&&now_('sv',.05))tone(240+S.serve*800,.08,'sine',.05);
   if(S.serve>1.03||(!held&&S.serve>.05&&S.flow<.05))finish()}}
-/* 味の地図 */
-function map(){const x=128,y=5,w=59,h=59,p=taste(),o=ORDERS[oi].g;
- R(x-2,y-2,w+4,h+14,'#1c0d07cc');R(x,y,w,h,'#e9dcbc');R(x+w/2,y,.5,h,'#0003');R(x,y+h/2,w,.5,'#0003');
- g.fillStyle='#6b4a34';g.font='bold 6px sans-serif';g.textAlign='center';g.fillText('重',x+w/2,y+7);g.fillText('軽',x+w/2,y+h-2);g.fillText('酸',x+4,y+h/2+2);g.fillText('苦',x+w-4,y+h/2+2);
- const P=([a,b])=>[x+a*w,y+(1-b)*h];
- if(S.step==='end'){const[a,b]=P(o);E(a,b,6,'#4f8f3a66');g.strokeStyle='#2f6a1c';g.lineWidth=1;g.beginPath();g.arc(a,b,6,0,6.3);g.stroke()}
- const t=P(p);S.shown??=[...t];S.shown[0]+=(t[0]-S.shown[0])*.2;S.shown[1]+=(t[1]-S.shown[1])*.2;
- if(now_('tr',.2)&&S.step!=='end'){S.trail??=[];S.trail.push([...S.shown]);if(S.trail.length>60)S.trail.shift()}
- S.trail?.forEach(q=>E(...q,.7,'#7a422088'));E(...S.shown,3.6,'#fff8e6');E(...S.shown,2.6,'#5a2c12');
- const c=closeness();R(x,y+h+3,w,5,'#000');R(x,y+h+3,w*c,5,c>.8?'#f0c46a':c>.55?'#8fd46a':'#7a8a9a')}
 function draw(){window.stage.begin(0);g.setTransform(4,0,0,4,0,0);g.clearRect(0,0,192,200);
  if(shake>0){g.translate(Math.random()*3-1.5,Math.random()*3-1.5)}
  const s=S.step,col=COL[S.bean],brew=mix('#c08a50',col,.25+S.steep/14);
@@ -149,19 +140,30 @@ function draw(){window.stage.begin(0);g.setTransform(4,0,0,4,0,0);g.clearRect(0,
    overlay.push(()=>{txt(`${S.steep.toFixed(1)}秒`,24,110,S.steep>10?'#ff9c7a':'#efe4c8',11);
     if(s==='steep')txt(S.stir<.5?'指で回して混ぜる':S.stir<2.5?'コクが出てきた':'かき回しすぎ!',96,172,S.stir>2.5?'#ff9c7a':'#fff1b0',9);
     else{const y=62+S.target*82;R(140,y-1,14,2,'#fff1b0');txt('指',160,y+3,'#fff1b0',8);if(S.target-S.plunge>.22)txt('急ぎすぎ!',96,172,'#ff9c7a',12)}})}
- if(s==='serve'||s==='end'){if(s==='serve'){use('press',0,{x:52,water:S.water*(1-S.serve*.5),col:brew,crust:3,push:1});}
-   const gx=s==='end'?96:128,level=Math.min(1,S.serve);
-   overlay.push(()=>{const top=84,bot=152,h=bot-top,y=bot-h*level,path=()=>{g.beginPath();g.moveTo(gx-22,top);g.lineTo(gx+22,top);g.lineTo(gx+17,bot);g.lineTo(gx-17,bot);g.closePath()};
-    path();g.fillStyle='#ffffff26';g.fill();
-    if(level>0){g.save();path();g.clip();R(gx-25,y,50,bot-y,brew);R(gx-25,y,50,2.5,'#d9a566');g.restore()}
-    path();g.strokeStyle='#eef6f8';g.lineWidth=1.6;g.stroke();R(gx-16,top+6,2.5,h-16,'#ffffff55');
-    if(s==='serve'){const ly=bot-h*.8;g.setLineDash([3,2]);g.strokeStyle='#ff5a3c';g.lineWidth=1.3;g.beginPath();g.moveTo(gx-29,ly);g.lineTo(gx+29,ly);g.stroke();g.setLineDash([]);
-     if(S.flow>.05)R(gx-S.flow*1.8,64,1+S.flow*3.6,y-64,'#6a3418')}});
-   if(now_('ev',.2))parts.push({x:gx,y:82,vy:-18,l:1.2,c:'steam'})}
+ if(s==='serve'||s==='end'){if(s==='serve'){use('press',0,{x:40,water:S.water*(1-S.serve*.5),col:brew,crust:3,push:1});}
+   const mx=s==='end'?96:132,level=Math.min(1,S.serve);
+   overlay.push(()=>{const top=100,rx=40,ry=22,depth=40,bot=160;
+    const oval=(y,a,b)=>{g.beginPath();g.ellipse(mx,y,a,b,0,0,6.3)};
+    oval(bot+12,rx+6,9);g.fillStyle='#0006';g.fill();
+    g.strokeStyle='#1c0d07';g.lineWidth=13;g.beginPath();g.ellipse(mx+rx,top+28,15,20,0,-1.7,1.7);g.stroke();g.strokeStyle='#d9d0bc';g.lineWidth=10;g.stroke();
+    const side=g.createLinearGradient(mx-rx,0,mx+rx,0);side.addColorStop(0,'#cfc4ac');side.addColorStop(.35,'#f6f0e0');side.addColorStop(1,'#a89c85');
+    g.beginPath();g.moveTo(mx-rx,top);g.lineTo(mx-rx,bot-8);g.quadraticCurveTo(mx-rx,bot+10,mx,bot+11);g.quadraticCurveTo(mx+rx,bot+10,mx+rx,bot-8);g.lineTo(mx+rx,top);g.closePath();
+    g.fillStyle=side;g.fill();g.strokeStyle='#1c0d07';g.lineWidth=1.2;g.stroke();
+    g.strokeStyle='#6e2f5c';g.lineWidth=5;g.beginPath();g.ellipse(mx,top+34,rx-.5,ry*.5,0,0,Math.PI);g.stroke();
+    oval(top,rx,ry);g.fillStyle='#f6f0e0';g.fill();g.strokeStyle='#1c0d07';g.lineWidth=1.2;oval(top,rx,ry);g.stroke();
+    g.save();oval(top,rx-4,ry-3);g.clip();
+    const inner=g.createLinearGradient(0,top-ry,0,top+ry);inner.addColorStop(0,'#9d917c');inner.addColorStop(1,'#ded5c0');g.fillStyle=inner;g.fillRect(mx-rx,top-ry,rx*2,ry*2);
+    const sy=top+depth*(1-level);
+    if(level>0){oval(sy,rx-4,ry-3);g.fillStyle=brew;g.fill();g.strokeStyle='#d9a566';g.lineWidth=2;g.stroke()}
+    if(s==='serve'){g.setLineDash([4,3]);g.strokeStyle='#ff4a2c';g.lineWidth=1.6;oval(top+depth*.2,rx-4,ry-3);g.stroke();g.setLineDash([])}
+    g.restore();
+    if(s==='serve'&&S.flow>.05){const end=Math.min(sy,top+ry-4);R(mx-S.flow*2,50,1+S.flow*4,end-50,'#6a3418')}});
+   if(now_('ev',.2))parts.push({x:mx,y:86,vy:-18,l:1.2,c:'steam'})}
  window.stage.end();
  overlay.forEach(f=>f());
+ if(S.step!=='end'&&S.step!=='serve')txt(`香り:${sense()}`,96,13,'#fff1b0',9);
  for(const p of parts){if(p.c==='aroma')txt('✦',p.x,p.y,'#ffd76a',7);else{const r=10-p.l*4,q=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r),c=p.c==='smoke'?'90,80,75':'255,250,240';q.addColorStop(0,`rgba(${c},${Math.min(.35,p.l*.3)})`);q.addColorStop(1,`rgba(${c},0)`);E(p.x,p.y,r,q)}}
- map()}
+}
 function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;T+=dt;
  update(dt);if(shake>0)shake-=dt;parts=parts.filter(p=>(p.l-=dt)>0);parts.forEach(p=>p.y+=p.vy*dt);draw();requestAnimationFrame(frame)}
 addEventListener('stage-ready',()=>{start();requestAnimationFrame(t=>{prev=t;frame(t)})},{once:true});
