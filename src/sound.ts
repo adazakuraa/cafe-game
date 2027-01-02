@@ -1,6 +1,7 @@
 // 効果音。音の出どころは src/assets/sfx/README.md。
 import bell from './assets/sfx/bell.mp3';
 import book from './assets/sfx/book.mp3';
+import curtain from './assets/sfx/curtain.mp3';
 import cup from './assets/sfx/cup.mp3';
 import doorClose from './assets/sfx/door-close.mp3';
 import doorOpen from './assets/sfx/door-open.mp3';
@@ -10,9 +11,9 @@ import step1 from './assets/sfx/step-1.mp3';
 import step2 from './assets/sfx/step-2.mp3';
 import lamp from './assets/sfx/switch.mp3';
 
-const files = { bell, book, cup, doorClose, doorOpen, sign, sit, step1, step2, lamp };
+const files = { bell, book, cup, curtain, doorClose, doorOpen, sign, sit, step1, step2, lamp };
 export type SoundId = keyof typeof files;
-const volume: Record<SoundId, number> = { bell: 1, book: 0.9, cup: 0.45, doorClose: 0.35, doorOpen: 0.35, sign: 0.9, sit: 0.5, step1: 0.5, step2: 0.5, lamp: 0.5 };
+const volume: Record<SoundId, number> = { bell: 1, book: 0.9, cup: 0.45, curtain: 0.9, doorClose: 0.35, doorOpen: 0.35, sign: 0.9, sit: 0.5, step1: 0.5, step2: 0.5, lamp: 0.5 };
 
 const KEY = 'cafe-sound';
 let enabled = true;

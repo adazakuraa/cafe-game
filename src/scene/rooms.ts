@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clockFace, wallpaper } from './textures';
 import type { Kit } from './kit';
 
-export type Room = { group: THREE.Group; hour: THREE.Object3D; minute: THREE.Object3D };
+export type Room = { group: THREE.Group; hour: THREE.Object3D; minute: THREE.Object3D; curtains: (open: number) => void };
 
 const WALL = -2.4;
 type Opening = { x: number; width: number; bottom: number; top: number };
@@ -43,7 +43,9 @@ function frame(kit: Kit, group: THREE.Group, o: Opening, panes: number): void {
   kit.add(kit.box(width, 0.025, 0.04, kit.darkWood), x, bottom + (transomY - bottom) * 0.62, WALL, group);
 }
 
-function window_(kit: Kit, group: THREE.Group, o: Opening, panes: number): void {
+/** 返り値はカーテンの開きを変える関数。0 で閉まり、1 で房掛けに束ねた形 */
+function window_(kit: Kit, group: THREE.Group, o: Opening, panes: number): (open: number) => void {
+  const moves: ((open: number) => void)[] = [];
   frame(kit, group, o, panes);
   kit.add(kit.box(o.width + 0.22, 0.06, 0.2, kit.topWood), o.x, o.bottom - 0.05, WALL + 0.09, group);
   const cloth = kit.mat(0x8c3a30, { roughness: 1, side: THREE.DoubleSide });
@@ -54,32 +56,43 @@ function window_(kit: Kit, group: THREE.Group, o: Opening, panes: number): void 
     kit.add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), kit.brass), o.x + side * (o.width / 2 + 0.29), rod, z, group);
     const outer = o.x + side * (o.width / 2 + 0.22);
     const drape = curtain(cloth, side, outer, rod - 0.03, o.bottom - 0.16);
-    drape.position.z = z;
-    group.add(drape);
+    drape.mesh.position.z = z;
+    group.add(drape.mesh);
     // 共布の房掛けと房
     const tieY = rod - (rod - o.bottom + 0.16) * 0.64;
-    kit.add(kit.box(0.17, 0.035, 0.1, kit.brass), outer - side * 0.075, tieY, z + 0.005, group);
-    kit.add(kit.cylinder(0.008, 0.026, 0.1, kit.brass), outer - side * 0.15, tieY - 0.065, z + 0.06, group);
-    for (let i = 0; i < 4; i++) kit.add(new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 6, 14), kit.brass), outer - side * (0.035 + i * 0.07), rod - 0.012, z, group).rotation.y = Math.PI / 2;
+    const tie = kit.add(kit.box(0.17, 0.035, 0.1, kit.brass), outer - side * 0.075, tieY, z + 0.005, group);
+    const tassel = kit.add(kit.cylinder(0.008, 0.026, 0.1, kit.brass), outer - side * 0.15, tieY - 0.065, z + 0.06, group);
+    const rings = [0, 1, 2, 3].map((i) => kit.add(new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 6, 14), kit.brass), outer - side * (0.035 + i * 0.07), rod - 0.012, z, group));
+    for (const ring of rings) ring.rotation.y = Math.PI / 2;
+    moves.push((open) => {
+      drape.set(open);
+      tie.visible = tassel.visible = open > 0.97;
+      rings.forEach((ring, i) => { ring.position.x = outer - side * (0.035 + i * THREE.MathUtils.lerp(0.29, 0.07, open)); });
+    });
   }
+  return (open) => moves.forEach((move) => move(open));
 }
 
 /** ひだのある布。房掛けの高さで絞り、その下は裾に向かって広がる。 */
-function curtain(material: THREE.Material, side: number, outer: number, top: number, bottom: number): THREE.Mesh {
+function curtain(material: THREE.Material, side: number, outer: number, top: number, bottom: number): { mesh: THREE.Mesh; set: (open: number) => void } {
   const geometry = new THREE.PlaneGeometry(1, 1, 60, 40);
   const vertex = geometry.attributes.position;
   const smooth = (t: number) => t * t * (3 - 2 * t);
-  for (let i = 0; i < vertex.count; i++) {
-    const u = vertex.getX(i) + 0.5; // 0=外側 1=内側
-    const v = 0.5 - vertex.getY(i); // 0=上 1=裾
-    const width = v < 0.64 ? 0.33 - (0.33 - 0.14) * smooth(v / 0.64) ** 1.6 : 0.14 + 0.08 * Math.sqrt((v - 0.64) / 0.36);
+  const grid = Array.from({ length: vertex.count }, (_, i) => [vertex.getX(i) + 0.5, 0.5 - vertex.getY(i)]); // u: 0=外側 1=内側、v: 0=上 1=裾
+  const closed = Math.abs(outer) + 0.015; // 閉めると中央で少し重なる
+  const set = (open: number) => grid.forEach(([u, v], i) => {
+    const tied = v < 0.64 ? 0.33 - (0.33 - 0.14) * smooth(v / 0.64) ** 1.6 : 0.14 + 0.08 * Math.sqrt((v - 0.64) / 0.36);
+    // 開くときは裾が少し遅れてついてくる
+    const width = THREE.MathUtils.lerp(closed, tied, smooth(THREE.MathUtils.clamp(open * 1.25 - v * 0.25, 0, 1)));
     const depth = 0.022 + 0.022 * Math.min(1, v * 3);
-    vertex.setXYZ(i, outer - side * u * width, top - v * (top - bottom) - Math.sin(u * Math.PI) * 0.035 * Math.max(0, 1 - Math.abs(v - 0.62) * 5), Math.sin(u * Math.PI * 8) * depth);
-  }
-  geometry.computeVertexNormals();
+    vertex.setXYZ(i, outer - side * u * width, top - v * (top - bottom) - Math.sin(u * Math.PI) * 0.035 * open * Math.max(0, 1 - Math.abs(v - 0.62) * 5), Math.sin(u * Math.PI * 8) * depth);
+  });
+  const update = (open: number) => { set(open); vertex.needsUpdate = true; geometry.computeVertexNormals(); };
+  update(1);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
+  mesh.frustumCulled = false; // 形が変わるので、画面外の判定に使わせない
+  return { mesh, set: update };
 }
 
 /** 掛け時計。針は時間帯に合わせて回す。 */
@@ -153,9 +166,9 @@ export function buildRoom(kit: Kit): Room {
   const group = new THREE.Group();
   const main: Opening = { x: 0, width: 1.5, bottom: 1.12, top: 2.8 } /* 窓の大きさはこれで固定 */;
   wall(kit, group, [main]);
-  window_(kit, group, main, 3);
+  const curtains = window_(kit, group, main, 3);
   bookcase(kit, group, -2.4, -0.98, 1.92, 1);
   bookcase(kit, group, 0.98, 2.4, 1.92, 4);
   globe(kit, group, -1.14, 1.95);
-  return { group, ...clock(kit, group, 1.23, 2.5) };
+  return { group, curtains, ...clock(kit, group, 1.23, 2.5) };
 }

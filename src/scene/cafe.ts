@@ -8,6 +8,7 @@ import { createMood } from './mood';
 import { drawMap } from '../art/map';
 import { createKit } from './kit';
 import { buildRoom } from './rooms';
+import { relief } from './relief';
 import { radialGlow, toTexture, wood } from './textures';
 
 export type TimeId = 'morning' | 'evening' | 'night' | 'rain';
@@ -128,7 +129,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
   };
   const guestCanvas = document.createElement('canvas');
   guestCanvas.width = 96; guestCanvas.height = 128;
-  const guest = plane(guestCanvas, guestTexture('yuno', 'normal'));
+  const guest: THREE.Mesh = plane(guestCanvas, guestTexture('yuno', 'normal'));
+  const shapes = new Map<GuestId, THREE.BufferGeometry>();
   const guestY = 1.03 + (64 - 104) * -PX;
   const SEAT = { x: 0.06, z: -0.8 };
   add(guest, SEAT.x, guestY, SEAT.z);
@@ -177,6 +179,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
   let lightMode: [boolean, boolean] = [true, true];
   /** 灯りの明るさ。0 は店を開ける前 */
   let level = 1;
+  /** カーテンの開き。0 は閉まっている */
+  let drapes = 1;
   function setLight(shadowed: boolean, blurred: boolean): void {
     lightMode = [shadowed, blurred];
     sun.color.set(LIGHT.warm); sun.intensity = LIGHT.sunPower * (shadowed ? 0.45 : 1);
@@ -188,7 +192,7 @@ export function createCafe(canvas: HTMLCanvasElement) {
     for (const light of [sun, rim, lamp, counterLamp]) light.intensity *= level;
     hemisphere.intensity *= 1.5 - 0.5 * level;
     hemisphere.color.lerp(new THREE.Color(daylight.color), (1 - level) * 0.7);
-    windowLight.intensity = daylight.power * (1 - level);
+    windowLight.intensity = daylight.power * (1 - level) * (0.1 + 0.9 * drapes);
     flame.visible = level > 0.5;
     setLamp(level);
     mood.set(shadowed, LIGHT.lamp, level);
@@ -199,6 +203,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
     walk?.end();
     guest.visible = cup.visible = visible;
     seat();
+    if (!shapes.has(id)) shapes.set(id, relief(drawGuest(id, 'normal'), PX));
+    guest.geometry = shapes.get(id)!;
     const material = guest.material as THREE.MeshStandardMaterial;
     material.map = material.emissiveMap = guestTexture(id, expr);
     drink.color.set(['yuno', 'tokiwa', 'olga'].includes(id) ? 0xc4621f : 0x4a2210); // お茶の客と珈琲の客
@@ -210,17 +216,21 @@ export function createCafe(canvas: HTMLCanvasElement) {
   type Walk = { leaving: boolean; start: number; from: number; step: number; sat: boolean; on: { step: (n: number) => void; sit: () => void }; end: () => void };
   let walk: Walk | null = null;
   const STEPS = 5, STEP_MS = 360, SIT_MS = 380;
-  const seat = () => { guest.position.x = SEAT.x; guest.position.z = SEAT.z; guest.scale.x = 1; guest.rotation.z = 0; lift = 0; };
+  /** 体の向き(右が正)と厚み。席では正面を向き、絵のままの平らな見え方に戻す */
+  const pose = (yaw: number, depth: number, roll = 0) => { guest.rotation.set(0, yaw, roll); guest.scale.z = Math.max(0.01, depth); };
+  const seat = () => { guest.position.x = SEAT.x; guest.position.z = SEAT.z; pose(0, 0); lift = 0; };
   let lift = 0; // 立っている間の高さ
   function place(k: number): void {
     // k は 0=画面の外 1=席の前
     const ease = 1 - (1 - k) ** 1.5;
+    const turned = THREE.MathUtils.smoothstep(1 - k, 0, 0.3);
     guest.position.x = THREE.MathUtils.lerp(walk!.from, SEAT.x, ease);
     guest.position.z = THREE.MathUtils.lerp(-1.6, SEAT.z, ease);
-    lift = 0.04 + 0.1 * ease + Math.abs(Math.sin(k * STEPS * Math.PI)) * PX * 2.5;
-    lift = Math.round(lift / (PX / 2)) * (PX / 2); // ドットの刻みで動かす
-    guest.rotation.z = Math.sin(k * STEPS * Math.PI) * 0.022;
-    guest.scale.x = 1 - 0.16 * Math.min(1, (1 - k) * 4); // 歩く間は少し横を向く
+    const stride = Math.sin(k * STEPS * Math.PI);
+    lift = 0.04 + 0.1 * ease + Math.abs(stride) * PX * 2;
+    // 進む方へ体を向け、歩幅に合わせて肩を振る。席の手前で正面に向き直る
+    guest.position.z -= 0.16 * turned; // 厚みの分だけ、カウンターから離れて歩く
+    pose((walk!.leaving ? 1 : -1) * turned * 0.72 + stride * 0.09 * turned, turned, stride * 0.012);
   }
   function animateWalk(ms: number): void {
     if (!walk) return;
@@ -241,7 +251,6 @@ export function createCafe(canvas: HTMLCanvasElement) {
     if (!walk.sat) { walk.sat = true; walk.on.sit(); }
     const down = (t - total) / SIT_MS;
     lift = 0.14 * Math.max(0, 1 - down * down);
-    guest.rotation.z = 0;
     if (down >= 1) walk.end();
   }
   /** 客が入ってくる、または出ていく。終わると解決する */
@@ -258,6 +267,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
   /** 扉が開いている間の光。0 から 1 */
   let door = 0, doorTo = 0;
   let levelTo = 1;
+  let drapesFrom = -1; // 開き始めた時刻。-1 は動いていない
+  const DRAPES_MS = 1300;
 
   new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -284,6 +295,12 @@ export function createCafe(canvas: HTMLCanvasElement) {
     if (level !== levelTo) {
       level = Math.abs(levelTo - level) < 0.02 || still.matches ? levelTo : level + (levelTo - level) * 0.14;
       setLight(...lightMode);
+    }
+    if (drapesFrom >= 0) {
+      const k = still.matches ? 1 : Math.min(1, Math.max(0, ms - drapesFrom) / DRAPES_MS);
+      drapes = k * k * (3 - 2 * k);
+      room.curtains(drapes);
+      if (k >= 1) drapesFrom = -1;
     }
     guest.position.y = guestY + lift + (!walk && Math.sin(t * 1.4) > 0.6 ? -PX : 0);
     rain.position.y = -((t * 2.2) % 0.5);
@@ -324,6 +341,14 @@ export function createCafe(canvas: HTMLCanvasElement) {
     },
     serve() { cup.visible = true; },
     door(open: boolean) { doorTo = open ? 1 : 0; },
+    /** カーテン。閉めるときと、途中からのときは、すぐ変える */
+    curtains(open: boolean, now = false) {
+      if (open && !now) { drapesFrom = performance.now(); return; }
+      drapesFrom = -1;
+      drapes = open ? 1 : 0;
+      room.curtains(drapes);
+      setLight(...lightMode);
+    },
     /** 店の灯り。すぐ変えるか、ふわっとつけるか */
     lights(on: boolean, now = false) {
       levelTo = on ? 1 : 0;

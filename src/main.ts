@@ -100,6 +100,7 @@ function render(): void {
   $<HTMLElement>('.tell').hidden = true;
   cafe?.setMap(null);
   cafe?.lights(true, true);
+  cafe?.curtains(true, true);
   const guest = guests[state.guest];
   const node = guest.nodes[state.node];
   cafe?.setTime(state.time);
@@ -107,6 +108,7 @@ function render(): void {
   cafe?.setGuest(state.guest, node.expr);
   canvas.setAttribute('aria-label', `カフェの店内、${times[state.time].label}。カウンターの向こうに${guest.name}がいる`);
 
+  $<HTMLElement>('.box').hidden = false;
   const name = $<HTMLElement>('.name');
   name.hidden = false;
   name.textContent = guest.name;
@@ -168,6 +170,7 @@ const stepsAway = { step: (n: number) => play(n % 2 ? 'step2' : 'step1', 1 - n *
 /** 会話欄を一行だけにする(選択肢は出さない) */
 function narrate(line: string): void {
   $<HTMLElement>('.name').hidden = true;
+  $<HTMLElement>('.box').hidden = !line;
   $('.line').textContent = line;
   $('.choices').replaceChildren();
 }
@@ -193,13 +196,21 @@ async function present(next: View): Promise<void> {
     if (gone()) return;
   }
   if (next.phase === 'dark') {
-    const dark = () => { setScene(next); cafe?.setGuest(next.guest, 'normal', false); cafe?.lights(false, true); lit = false; };
+    const dark = () => { setScene(next); cafe?.setGuest(next.guest, 'normal', false); cafe?.lights(false, true); cafe?.curtains(false); lit = false; };
     if (lit) await curtain(() => { if (!gone()) { dark(); narrate(''); } });
     else dark();
   } else if (!lit) {
     lit = true;
     cafe?.lights(true, next.phase !== 'sign');
-    if (next.phase === 'sign') { play('lamp'); await wait(700); }
+    if (next.phase === 'sign') {
+      narrate('');
+      play('lamp');
+      await wait(650);
+      if (gone()) return;
+      play('curtain');
+      cafe?.curtains(true);
+      await wait(1400);
+    } else cafe?.curtains(true, true);
   }
   if (gone()) return;
   if (next.phase === 'sign') {
@@ -257,6 +268,7 @@ function renderStory(): void {
   cafe?.setGuest(view.guest, view.expr, !view.empty);
   canvas.setAttribute('aria-label', `カフェの店内。${view.status}`);
 
+  $<HTMLElement>('.box').hidden = false;
   const name = $<HTMLElement>('.name');
   name.hidden = !view.name;
   name.textContent = view.name;
@@ -322,6 +334,7 @@ const title = createTitle(app, curtain, {
 [...$('.plate').children].forEach((side, i) => { side.textContent = opening.plate[i]; });
 cafe?.setLight(true, true);
 cafe?.lights(false, true);
+cafe?.curtains(false);
 
 // 出入りの途中で画面にふれると、すぐ次へ進む
 app.addEventListener('pointerdown', (e) => {

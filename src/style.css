@@ -21,20 +21,22 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 .roster button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
 .roster canvas { width: 100%; max-width: 64px; height: auto; image-rendering: pixelated; }
 
-.talk { flex: 1 0 auto; justify-content: center; position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); border-top: 3px solid var(--brass); }
+/* 会話欄の高さは決めておき、枠が縮んでも店内の大きさが変わらないようにする */
+.talk { flex: 1 0 auto; min-height: 318px; position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); border-top: 3px solid var(--brass); }
 
 /* 二重線の枠(古い喫茶店の品書き風) */
-.box { position: relative; margin-top: 10px; min-height: 128px; padding: 22px 18px 14px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 4px; box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px #8a6a3f, 0 0 0 2px var(--brass); }
+.box { position: relative; margin-top: 10px; padding: 20px 18px 15px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 4px; box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px #8a6a3f, 0 0 0 2px var(--brass); }
 .name { position: absolute; top: -14px; left: 14px; padding: 3px 18px; border: 2px solid var(--brass); color: #fff7e4; font-family: 'Kaisei Decol', serif; font-size: 15px; }
 .line { margin: 0; font-family: 'Shippori Mincho', serif; font-size: 17px; line-height: 1.7; }
-.choices { display: flex; flex-direction: column; gap: 8px; min-height: 104px; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
 .choices button { min-height: 48px; padding: 8px 16px; text-align: left; border: 1.5px solid #8a6a3f; border-radius: 4px; background: #4a2d20; color: var(--paper); font-size: 15px; }
 
 /* 背の低いスマホでは会話欄を詰め、客の顔が切れないようにする */
 @media (max-height: 700px) {
-  .box { min-height: 104px; padding: 18px 14px 10px; }
+  .talk { min-height: 290px; }
+  .box { padding: 18px 14px 11px; }
   .line { font-size: 15px; line-height: 1.6; }
-  .choices { gap: 6px; min-height: 94px; }
+  .choices { gap: 6px; }
   .choices button { min-height: 44px; font-size: 14px; }
 }
 
@@ -48,7 +50,7 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 .roster button:not([data-mark=''])::after { content: attr(data-mark); position: absolute; top: 2px; right: 2px; padding: 0 3px; border-radius: 3px; background: var(--brass); color: var(--ink); font-size: 10px; }
 
 .status { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; white-space: nowrap; padding: 3px 14px; border: 1.5px solid var(--brass); border-radius: 20px; background: rgba(44, 30, 24, .8); font-size: 13px; font-variant-numeric: tabular-nums; }
-.status[hidden], .name[hidden], .switch[hidden], .roster[hidden], .tell[hidden] { display: none; }
+.box[hidden], .status[hidden], .name[hidden], .switch[hidden], .roster[hidden], .tell[hidden] { display: none; }
 .memo button { width: 100%; text-align: left; font-weight: 500; font-size: 13px; line-height: 1.5; padding: 6px 8px; border: 1.5px solid #8a6a3f; border-radius: 4px; background: #4a2d20; color: var(--paper); }
 .memo button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
 .tell { position: sticky; bottom: 0; flex: none; min-height: 44px; border: 1.5px solid var(--brass); border-radius: 22px; background: var(--brass); color: var(--ink); }
