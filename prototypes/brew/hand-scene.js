@@ -111,7 +111,7 @@ export const rigs = {}; // プレスを使わない淹れ方(rigs.js)が自分�
 export const VIEWS = {
   bean: [[-118, 30, -4], 500, 42], mill: [[-112, 46, 52], 340, 52], pour: [[42, 50, -14], 430, 44],
   press: [[66, 92, 0], 500, 26], serve: [[-21, 46, 20], 330, 50], end: [[-24, 34, 0], 520, 20],
-  cream: [[-23, 46, 22], 300, 82], brandy: [[-20, 58, 20], 330, 40], flame: [[-22, 56, 20], 300, 36],
+  cream: [[-23, 46, 22], 300, 82],
 };
 const cam = { t: new THREE.Vector3(...VIEWS.bean[0]), d: VIEWS.bean[1], p: VIEWS.bean[2] };
 camera.fov = 24; camera.aspect = VW / VH; camera.near = 50; camera.far = 2000;

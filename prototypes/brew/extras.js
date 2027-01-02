@@ -1,8 +1,8 @@
-/* 仕上げの道具:牛乳、クリーム、角砂糖と炎 */
+/* 仕上げの道具:牛乳とクリーム */
 import { kit } from './stage3d.js';
 import { stream as makeStream } from './liquid.js';
-const { THREE, MAKE, std, steel, brass, knobWood, mesh, group, lathe, cyl, ring, glow, warm, key } = kit;
-export const AFTER = ['cream', 'brandy', 'flame'];
+const { THREE, MAKE, std, steel, brass, knobWood, mesh, group, lathe, cyl, ring, warm } = kit;
+export const AFTER = ['cream'];
 export const CREAM = { R: 20.5, n: 52 };
 export function milkPose(theta, M) {
   const c = Math.cos(theta), s = Math.sin(theta), k = THREE.MathUtils.smoothstep(theta, 0, 0.5), L = THREE.MathUtils.lerp;
@@ -25,14 +25,8 @@ export function makeExtras(root, MUG, cup, splash) {
   let dirty = true;
   const bag = group(mesh(new THREE.ConeGeometry(13, 46, 24), std(0xe9e2d2, { roughness: 0.8 }), 0, 36), mesh(new THREE.ConeGeometry(4, 15, 16), steel, 0, 8), mesh(new THREE.SphereGeometry(7, 16, 10), std(0xe9e2d2, { roughness: 0.8 }), 0, 62));
   bag.children[0].rotation.x = bag.children[1].rotation.x = Math.PI; at.add(bag);
-  /* 縁に渡した匙と角砂糖 */
-  const bridge = group(mesh(new THREE.BoxGeometry(66, 1.4, 4), steel, 24, 0.5), mesh(new THREE.SphereGeometry(8, 24, 12), steel));
-  bridge.children[1].scale.set(1.25, 0.28, 1); at.add(bridge);
-  const sugar = mesh(new THREE.BoxGeometry(9, 8, 9), std(0xfbf7ee, { roughness: 0.9 })); at.add(sugar);
-  const fire = [0, 1, 2].map((i) => { const a = glow(0x3f7bff), b = glow(0xcfe0ff); for (const q of [a, b]) q.material.depthTest = false; at.add(a, b); return { a, b, i }; });
-  const bottle = group(lathe([[0, 0], [11, 0], [12, 2], [12, 34], [4, 46], [4, 58], [5, 59], [5, 61]], std(0x7a3a12, { roughness: 0.12 })), lathe([[12.2, 8], [12.3, 9], [12.3, 26], [12.2, 27]], std(0xe8d9b4))); root.add(bottle);
-  const brandy = makeStream(root), A = new THREE.Vector3(), B = new THREE.Vector3(), white = new THREE.Color('#fbf7ee'), amber = new THREE.Color('#c27a2c'), burnt = new THREE.Color('#2e160a');
-  const keyI = key.intensity; let wasMilk = false;
+  let wasMilk = false; const A = new THREE.Vector3(), B = new THREE.Vector3();
+  warm.intensity = 0;
   return {
     reset() { H.fill(0); dirty = true; },
     /* 絞り口の跡を1つ足す。前の跡の上なら少し高くなる */
@@ -51,17 +45,6 @@ export function makeExtras(root, MUG, cup, splash) {
       cream.visible = m === 'wiener' && (s === 'cream' || end); cream.position.y = cupY - 1.2;
       if (cream.visible && dirty) { dirty = false; for (let k = 0; k < H.length; k++) px.setY(k, H[k] > 0 ? H[k] * 0.9 : -4); px.needsUpdate = true; geo.computeVertexNormals(); }
       bag.visible = s === 'cream' && G.fx !== null; if (bag.visible) { const h = this.creamAt(G.fx, G.fz); bag.position.lerp(A.set(G.fx, cupY + 1 + h * 0.8, G.fz), 0.6); bag.rotation.set(-0.5, 0, -0.95); bag.scale.set(G.squeeze ? 0.95 + Math.sin(t * 20) * 0.02 : 1, 1, 1); }
-      /* 角砂糖と炎 */
-      const ry = m === 'royal' && (s === 'brandy' || s === 'flame'), sink = G.sink || 0;
-      bridge.visible = ry; bridge.rotation.x = Math.min(1, sink * 3.5) * 1.2; const away = Math.max(0, sink - 0.45); bridge.position.set(away * 70, 53 + away * 26, 0);
-      sugar.visible = ry && sink < 0.75; sugar.position.set(0, 59 - Math.max(0, sink - 0.15) ** 2 * 120 - G.burn * 1.6, Math.min(1, sink * 3) * 5); sugar.scale.set(1, 1 - G.burn * 0.3, 1);
-      sugar.material.color.copy(white).lerp(amber, Math.min(1, G.soak * 0.45 + G.burn * 1.3)).lerp(burnt, Math.max(0, G.burn - 0.62) * 2.6); if (s === 'flame') { sugar.material.emissive.copy(sugar.material.color).multiplyScalar(0.62); sugar.material.color.multiplyScalar(0.1); } else sugar.material.emissive.set(0); sugar.material.roughness = 0.9 - 0.6 * Math.min(1, G.burn * 1.5);
-      const lit = s === 'flame' ? (sink > 0.5 ? Math.max(0, 1 - (sink - 0.5) * 1.6) : Math.min(1, G.time * 3)) : 0;
-      for (const { a, b, i } of fire) { a.visible = b.visible = lit > 0.02; const w = Math.sin(t * 13 + i * 2) * 1.6 + Math.sin(t * 29 + i) * 0.9, wide = sink > 0.5 ? 12 : 4.5, y0 = sink > 0.5 ? cupY : 73; a.position.set((i - 1) * wide + w * 0.5, y0 + 7 * lit, 3); a.scale.set((sink > 0.5 ? 15 : 17) * lit, (30 + w * 3 - Math.abs(i - 1) * 9) * lit * (sink > 0.5 ? 0.6 : 1), 1); b.position.set((i - 1) * wide * 0.8 + w * 0.4, y0 + 4 * lit, 3.5); b.scale.set(8 * lit, (15 + w) * lit, 1); if (sink > 0.5) b.visible = false; }
-      warm.color.set(0x4a74ff); warm.position.set(MUG.x, 30, MUG.z + 14); warm.intensity = lit * (1500 + Math.sin(t * 21) * 260); key.intensity = keyI * (s === 'flame' ? 1 - 0.7 * Math.min(1, G.time * 2) : 1);
-      bottle.visible = s === 'brandy'; const bt = G.drip ? 1 : 0; G.bt = (G.bt || 0) + (bt - (G.bt || 0)) * Math.min(1, dt * 10); const th = 1.1 + G.bt * 0.75;
-      bottle.rotation.z = th; bottle.position.set(MUG.x + 2 + 61 * Math.sin(th) + (1 - G.bt) * 22, 88 - 61 * Math.cos(th) + (1 - G.bt) * 12, MUG.z - (1 - G.bt) * 14);
-      brandy.update(s === 'brandy' && G.drip && G.bt > 0.8, A.set(MUG.x + 2, 87, MUG.z), B.set(MUG.x, 63, MUG.z), 0.95, dt, t); brandy.u.col.value.set('#b4641c'); brandy.u.rimc.value.set('#f0b050'); brandy.u.a.value = 0.8;
     },
   };
 }
