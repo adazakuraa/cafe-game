@@ -1,7 +1,7 @@
 // 店の奥の壁。単位はおよそメートル。建具は実際にありうる寸法と作りにする。
 // 窓=時刻と天気 / 時計=時刻 / 本と天球儀・星図=話の糸口 
 import * as THREE from 'three';
-import { clockFace, globeMap, wallpaper } from './textures';
+import { clockFace, wallpaper } from './textures';
 import type { Kit } from './kit';
 
 export type Room = { group: THREE.Group; hour: THREE.Object3D; minute: THREE.Object3D };
@@ -126,14 +126,26 @@ function bookcase(kit: Kit, group: THREE.Group, x0: number, x1: number, top: num
   }
 }
 
-/** 天球儀 */
+/** 渾天儀(輪を組んだ天球儀)。真鍮の子午線、赤道、黄道の輪の中心に小さな球。 */
 function globe(kit: Kit, group: THREE.Group, x: number, y: number): void {
-  const z = WALL + 0.17;
-  kit.add(kit.cylinder(0.09, 0.11, 0.03, kit.darkWood), x, y + 0.015, z, group);
-  kit.add(kit.cylinder(0.014, 0.02, 0.08, kit.brass), x, y + 0.07, z, group);
-  kit.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 32, 20), new THREE.MeshStandardMaterial({ map: globeMap(), roughness: 0.5 })), x, y + 0.25, z, group);
-  kit.add(new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.009, 8, 40), kit.brass), x, y + 0.25, z, group).rotation.z = 0.4;
-  kit.add(new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.012, 8, 40), kit.brass), x, y + 0.25, z, group).rotation.x = Math.PI / 2;
+  const z = WALL + 0.19;
+  const r = 0.155;
+  const cy = y + 0.27;
+  kit.add(kit.cylinder(0.085, 0.11, 0.03, kit.darkWood), x, y + 0.015, z, group);
+  kit.add(kit.cylinder(0.012, 0.024, 0.09, kit.brass), x, y + 0.075, z, group);
+  const ring = (radius: number, tube: number, rx: number, ry: number, rz: number) => {
+    const m = kit.add(new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 56), kit.brass), x, cy, z, group);
+    m.rotation.set(rx, ry, rz);
+    return m;
+  };
+  ring(r, 0.009, 0, 0, 0); // 子午線
+  ring(r, 0.007, 0, Math.PI / 2.6, 0);
+  ring(r * 0.96, 0.007, Math.PI / 2.3, 0, 0); // 地平
+  ring(r * 0.9, 0.012, Math.PI / 2, -0.55, 0); // 黄道の帯
+  ring(r * 0.52, 0.005, Math.PI / 1.7, 0.7, 0);
+  kit.add(kit.cylinder(0.005, 0.005, r * 2.5, kit.brass), x, cy, z, group).rotation.z = -0.42; // 天の軸
+  for (const side of [-1, 1]) kit.add(new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), kit.brass), x + side * Math.sin(0.42) * r * 1.25, cy + side * Math.cos(0.42) * r * 1.25, z, group);
+  kit.add(new THREE.Mesh(new THREE.SphereGeometry(0.034, 20, 14), kit.mat(0x2f4a6a, { roughness: 0.35, metalness: 0.3 })), x, cy, z, group);
 }
 
 // 中央の大窓を、腰より高い本棚ではさむ。横は中央から ±1.4 が、どの端末でも必ず見える。
