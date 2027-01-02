@@ -4,6 +4,7 @@ import { createCafe, times, type TimeId } from './scene/cafe';
 import { guests } from './data/guests';
 
 const state: { time: TimeId; guest: GuestId; node: string } = { time: 'evening', guest: 'yuno', node: 'start' };
+let shadowed = true;
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -13,6 +14,7 @@ app.innerHTML = `
   </div>
   <div class="panel" hidden>
     <div class="switch times" role="group" aria-label="時間帯"></div>
+    <div class="switch looks" role="group" aria-label="見た目の比較"></div>
     <div class="switch tabs" role="group" aria-label="客"></div>
   </div>
   <div class="talk">
@@ -42,7 +44,7 @@ try {
 function render(): void {
   const guest = guests[state.guest];
   const node = guest.nodes[state.node];
-  cafe?.setTime(state.time);
+  cafe?.setTime(state.time, shadowed);
   cafe?.setGuest(state.guest, node.expr);
   canvas.setAttribute('aria-label', `カフェの店内、${times[state.time].label}。カウンターの向こうに${guest.name}がいる`);
 
@@ -53,6 +55,9 @@ function render(): void {
 
   $('.times').replaceChildren(...(Object.keys(times) as TimeId[]).map((id) =>
     button(times[id].label, id === state.time, () => { state.time = id; render(); })));
+  $('.looks').replaceChildren(
+    button('光と影', shadowed, () => { shadowed = true; render(); }),
+    button('今まで', !shadowed, () => { shadowed = false; render(); }));
   $('.tabs').replaceChildren(...(Object.keys(guests) as GuestId[]).map((id) =>
     button(guests[id].name, id === state.guest, () => { state.guest = id; state.node = 'start'; render(); })));
   $('.choices').replaceChildren(...node.choices.map(([label, next]) =>

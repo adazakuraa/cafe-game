@@ -4,6 +4,7 @@ import { drawGuest, type Expr, type GuestId } from '../art/figures';
 import { createPost } from './post';
 import { drawStreet } from '../art/street';
 import { buildLamp } from './lamps';
+import { createMood } from './mood';
 import { createKit } from './kit';
 import { buildRoom } from './rooms';
 import { radialGlow, toTexture, wood } from './textures';
@@ -147,7 +148,9 @@ export function createCafe(canvas: HTMLCanvasElement) {
   // 窓から差し込む逆光
   const rim = add(new THREE.PointLight(0xffa050, 3, 4, 1.5), -0.6, 2.1, -1.7);
 
-  function setTime(id: TimeId): void {
+  const mood = createMood(kit, scene);
+
+  function setTime(id: TimeId, shadowed = true): void {
     const t = times[id];
     const [h, m] = t.clock;
     room.hour.rotation.z = -(((h % 12) + m / 60) / 12) * Math.PI * 2;
@@ -159,6 +162,17 @@ export function createCafe(canvas: HTMLCanvasElement) {
     hemisphere.color.set(t.ambient); hemisphere.intensity = t.ambientPower;
     lamp.intensity = t.lamp; counterLamp.intensity = t.lamp * 0.35;
     rain.visible = t.rain;
+    // 光と影: まわりの明るさを落とし、灯りの下に光を集める
+    if (shadowed) {
+      sun.intensity *= 0.45;
+      rim.intensity *= 1.3;
+      hemisphere.intensity *= 0.38;
+      lamp.intensity *= 0.35;
+      counterLamp.intensity *= 0.4;
+    }
+    (guest.material as THREE.MeshStandardMaterial).emissiveIntensity = shadowed ? 0.07 : 0.2;
+    mood.set(shadowed, t.lamp);
+    post.setMood(shadowed);
   }
 
   function setGuest(id: GuestId, expr: Expr) {
@@ -196,6 +210,7 @@ export function createCafe(canvas: HTMLCanvasElement) {
       s.scale.setScalar(0.05 + k * 0.08);
       s.material.opacity = Math.sin(k * Math.PI) * 0.65;
     });
+    mood.update(t);
     post.render(t);
   });
 
