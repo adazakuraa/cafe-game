@@ -15,9 +15,8 @@ const HINT = {
   bean: '客の好みに合う豆の瓶をタッチ',
   mill: '調節ねじで粗さを決めて、ハンドルをぐるぐる回す。一定の調子で回すと香りが立つ',
   pour: '湯は少しずつ冷めていく。金色の所で、粉を指で押さえて湯をかける。全体をぬらして、真鍮の輪まで',
-  steep: '匙で泡の蓋をそっとくずす。金色の頃合いで蓋をのせる',
-  press: 'つまみを下へ、ゆっくり押す。底に近いほど重くなる',
-  serve: '下へなぞるとプレスが傾く。マグの内側の青い線まで注いで、指をはなす',
+  press: '砂時計が金色の頃合いになったら、つまみを下へゆっくり押す。底に近いほど重くなる',
+  serve: 'マグに注いで、できあがり',
   end: '',
 };
 const SAY = {
@@ -50,8 +49,8 @@ const order = () => ORDERS[oi];
 
 function face(expr, hold = 0) { const f = $('face').getContext('2d'); f.clearRect(0, 0, 48, 48); f.drawImage(drawGuest(order().id, expr), 24, 8, 48, 48, 0, 0, 48, 48); faceTimer = hold; }
 function start() {
-  G = { step: 'bean', time: 0, hover: -1, bean: null, beanT: 0, grind: 1, angle: 0.6, aim: 0.6, crank: 0, ground: 0, rot: 0, rotT: 0, turns: 0, nice: 0, hotTurns: 0, temp: 1, tempAt: null, pouring: false, px: null, pz: 0, water: 0, idle: 0, steep: 0, timeAt: null, sx: null, sz: 0, broken: 0, lid: 0, plunge: 0, v: 0, moved: 0, over: 0, pot: null, tilt: 0, tiltT: 0, flow: 0, mug: 0, mud: 0, marks: {} };
-  for (const c of CLUMPS) c.wet = c.sunk = 0;
+  G = { step: 'bean', time: 0, hover: -1, bean: null, beanT: 0, grind: 1, angle: 0.6, aim: 0.6, crank: 0, ground: 0, rot: 0, rotT: 0, turns: 0, nice: 0, hotTurns: 0, temp: 1, tempAt: null, pouring: false, px: null, pz: 0, water: 0, idle: 0, steep: 0, timeAt: null, lid: 0, plunge: 0, v: 0, moved: 0, over: 0, pot: null, tilt: 0, tiltT: 0, flow: 0, mug: 0, mud: 0, marks: {} };
+  for (const c of CLUMPS) c.wet = 0;
   $('card').hidden = true; pops = []; puffs = [];
   $('words').innerHTML = `<small>${order().who} ${'★'.repeat(best[oi] || 0)}</small><br>「${order().o}」`;
   face('normal'); moveCamera('bean', 0, true); controls();
@@ -60,7 +59,6 @@ function controls() {
   $('hint').textContent = HINT[G.step]; const box = $('controls'); box.innerHTML = '';
   const add = (label, fn, on) => { const b = document.createElement('button'); b.textContent = label; if (on !== undefined) b.setAttribute('aria-pressed', on); b.onclick = () => { wake(); fn(); }; box.append(b); };
   if (G.step === 'mill' && G.turns < 0.05) NAMES.grind.forEach((n, i) => add(n, () => { G.grind = i; tone(900 - i * 120, 0.05, 'square', 0.04); hiss(0.04, 2500, 0.08); controls(); }, G.grind === i));
-  if (G.step === 'steep') add('蓋をのせる', () => { G.timeAt = third(G.steep); mark('foam', G.broken >= 27 ? 2 : G.broken >= 15 ? 1 : 0, '泡くずし'); go('press'); });
   if (G.step === 'end') { add('もう一度', start); add('次の客', () => { oi = (oi + 1) % ORDERS.length; start(); }); }
 }
 function go(step) { G.step = step; G.time = 0; ptr = null; G.pouring = false; controls(); }
@@ -87,7 +85,7 @@ cv.addEventListener('pointerdown', (e) => {
   drag(p);
 });
 cv.addEventListener('pointermove', (e) => { if (ptr) drag(pos(e)); });
-for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ptr = null; G.pouring = false; if (G.step === 'serve') G.tiltT = 0; });
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ptr = null; G.pouring = false; });
 function drag(p) {
   ptr.x = p.x; ptr.y = p.y;
   if (G.step === 'mill' && ptr.last !== null && G.ground < 1) {
@@ -100,12 +98,7 @@ function drag(p) {
     if (G.ground >= 1) { mark('mill', G.nice >= 4 && !G.hotTurns ? 2 : G.nice >= 2 ? 1 : 0, '挽き'); G.time = 0; }
   }
   if (G.step === 'pour') { const [dx, dz, d] = potPoint(p); G.px = PRESS.x + dx; G.pz = PRESS.z + dz; if (!G.pouring && d < 46 && G.time > 0.5 && !G.done) { G.pouring = true; if (G.tempAt === null) { G.tempAt = 2 - third(G.temp); } } }
-  if (G.step === 'steep') {
-    const [dx, dz, d] = potPoint(p); if (d > 60) return; const x = PRESS.x + dx, z = PRESS.z + dz, moved = G.sx === null ? 0 : Math.hypot(x - G.sx, z - G.sz); G.sx = x; G.sz = z; G.stirV = (G.stirV || 0) + moved;
-    for (const c of CLUMPS) if (!c.sunk && Math.hypot(c.x - dx, c.z - dz) < 8 && moved > 0) { c.sunk = 0.01; G.broken++; tone(260 + G.broken * 18, 0.07, 'sine', 0.06, 420 + G.broken * 20); hiss(0.08, 900, 0.07); if (G.broken === CLUMPS.length) { pop('きれいにくずれた', VW / 2, 60, '#ffe27a', 13); chime(2); } }
-  }
-  if (G.step === 'press' && G.lid >= 1 && ptr.last !== null) { const dy = p.y - ptr.last; ptr.last = p.y; if (dy > 0 && G.plunge < 1) { const k = dy * 0.0162; G.plunge = Math.min(1, G.plunge + k); G.moved += k; } }
-  if (G.step === 'serve' && !G.done) { const d = Math.max(0, p.y - ptr.y0); G.tiltT = d < 16 ? (d / 16) * 0.66 : Math.min(1.45, 0.66 + ((d - 16) / 90) * 0.8); }
+  if (G.step === 'press' && G.lid >= 1 && ptr.last !== null) { const dy = p.y - ptr.last; ptr.last = p.y; if (dy > 0 && G.plunge < 1) { if (G.timeAt === null) G.timeAt = third(G.steep); const k = dy * 0.0169; G.plunge = Math.min(1, G.plunge + k); G.moved += k; } }
 }
 /* 押してよい速さ。深いほど、細かいほど遅くする */
 const limit = () => 0.85 - G.plunge * 0.4 - G.grind * 0.07;
@@ -118,38 +111,38 @@ function update(dt) {
   if (G.step === 'pour') {
     if (G.time > 0.9 && G.tempAt === null) G.temp = Math.max(0, G.temp - dt * 0.13);
     if (G.pouring) { G.idle = 0; G.water += dt * 0.3; if (every('pour', 0.07)) hiss(0.1, 900 + G.water * 1600, 0.08); for (const c of CLUMPS) { const q = Math.hypot(PRESS.x + c.x - G.px, PRESS.z + c.z - G.pz); if (q < 14) c.wet = Math.min(1, c.wet + dt * 3.2); } if (every('pst', 0.12)) steam(PRESS.x, 80, PRESS.z); if (G.water > 1.25) G.pouring = false; }
-    else if (G.water > 0) { G.idle += dt; if (!G.done && G.water >= 0.8 && G.idle > 0.6) { G.done = true; const wet = CLUMPS.filter((c) => c.wet > 0.5).length / CLUMPS.length, e = Math.abs(G.water - 1); G.wet = wet; mark('pour', e < 0.07 && wet > 0.85 ? 2 : e < 0.16 && wet > 0.6 ? 1 : 0, wet < 0.6 ? 'ぬれ残り' : G.water > 1.16 ? '入れすぎ' : '注ぎ'); G.idle = 0; } if (G.done && G.idle > 0.9) { G.done = false; for (const c of CLUMPS) c.wet = Math.max(c.wet, 0.7); go('steep'); } }
+    else if (G.water > 0) { G.idle += dt; if (!G.done && G.water >= 0.8 && G.idle > 0.6) { G.done = true; const wet = CLUMPS.filter((c) => c.wet > 0.5).length / CLUMPS.length, e = Math.abs(G.water - 1); G.wet = wet; mark('pour', e < 0.07 && wet > 0.85 ? 2 : e < 0.16 && wet > 0.6 ? 1 : 0, wet < 0.6 ? 'ぬれ残り' : G.water > 1.16 ? '入れすぎ' : '注ぎ'); G.idle = 0; } if (G.done && G.idle > 0.9) { G.done = false; for (const c of CLUMPS) c.wet = Math.max(c.wet, 0.7); go('press'); } }
     else if (every('kst', 0.1 + (1 - G.temp) * 0.3)) steam(2, 50, -62);
   }
-  if (G.step === 'steep' || G.step === 'press') {
-    G.steep = Math.min(1, G.steep + dt * (G.step === 'steep' ? (G.broken >= CLUMPS.length && G.steep > 0.34 ? 0.11 : 0.06) : 0.02)); for (const c of CLUMPS) if (c.sunk) c.sunk = Math.min(1, c.sunk + dt * 2.4);
-    if (G.step === 'steep') { const v = (G.stirV || 0) / dt; G.stirV = 0; G.sv = (G.sv || 0) + (v - (G.sv || 0)) * Math.min(1, dt * 8); if (G.sv > 190) { G.mud += dt * 0.8; mudded(VW / 2, 90); } if (every('sst', 0.3)) steam(PRESS.x, 95, PRESS.z); }
-  }
   if (G.step === 'press') {
-    if (G.lid < 1) { G.lid = Math.min(1, G.lid + dt * 2.2); if (G.lid >= 1) { tone(900, 0.06, 'triangle', 0.08); hiss(0.05, 3000, 0.1); } }
+    if (G.lid < 1) { G.lid = Math.min(1, G.lid + dt * 2.2); if (G.lid >= 1) { G.steep = 0; tone(900, 0.06, 'triangle', 0.08); hiss(0.05, 3000, 0.1); } }
+    if (G.lid >= 1 && G.timeAt === null) { G.steep = Math.min(1, G.steep + dt * 0.11); if (every('sand', 0.25)) hiss(0.05, 4200, 0.015); if (every('sst', 0.3)) steam(PRESS.x, 100, PRESS.z); }
     G.v += (G.moved / dt - G.v) * Math.min(1, dt * 9); G.moved = 0;
     if (G.v > limit() && G.plunge < 1) { G.over += dt; G.mud += dt * 1.1; mudded(VW / 2, 120); } else if (G.v > 0.03 && every('pl', 0.1)) hiss(0.13, 260 + G.plunge * 200, 0.07);
     if (G.plunge >= 1 && !G.done) { G.done = true; G.time = 0; tone(150, 0.12, 'square', 0.06, 90); mark('press', G.over < 0.08 ? 2 : G.over < 0.45 ? 1 : 0, '押し'); } if (G.done && G.time > 1) { G.done = false; G.pot = 6 + G.water * (PRESS.line - 6); go('serve'); }
   }
+  /* 注ぐのは見せるだけ。流れが弱ければ少しずつ傾ける */
   if (G.step === 'serve') {
-    G.tilt += (G.tiltT - G.tilt) * Math.min(1, dt * (G.tiltT < G.tilt ? 9 : 12)); const p = tiltPose(G.tilt, G.pot); G.flow = G.tilt > 0.5 ? clamp(p.over / 7) : 0;
-    if (G.flow > 0.02) { G.mug += G.flow * dt * 0.42; G.pot -= G.flow * dt * 0.42 * 30; G.idle = 0; if (every('sv', 0.06)) { tone(260 + G.mug * 620, 0.08, 'sine', 0.03 + G.flow * 0.04); hiss(0.07, 1200, 0.04); } if (every('svs', 0.15)) steam(MUG.x, 56, MUG.z); if (G.mug > 1.02) { G.tiltT = 0; } }
-    else if (G.mug > 0) { G.idle += dt; if (G.mug < 0.55 && !ptr && every('more', 2)) pop('もう少し', VW / 2, 60); if (!G.done && G.mug >= 0.55 && !ptr && G.idle > 0.35) { G.done = true; G.idle = 0; const e = Math.abs(G.mug - MUG.line); mark('serve', e < 0.035 ? 2 : e < 0.1 ? 1 : 0, e < 0.035 ? 'ぴたり' : G.mug > MUG.line ? '多め' : '少なめ'); } if (G.done && G.idle > 1) finish(); }
+    if (!G.done) G.tiltT = G.tilt < 0.6 ? 0.66 : Math.min(1.45, G.tiltT + (G.flow < 0.85 ? dt * 0.55 : 0));
+    G.tilt += (G.tiltT - G.tilt) * Math.min(1, dt * 7); G.flow = G.tilt > 0.5 ? clamp(tiltPose(G.tilt, G.pot).over / 7) : 0;
+    if (G.done) { G.idle += dt; if (G.idle > 0.7) finish(); }
+    if (G.flow > 0.02) { G.mug += G.flow * dt * 0.55; G.pot -= G.flow * dt * 16; if (every('sv', 0.06)) { tone(260 + G.mug * 620, 0.08, 'sine', 0.03 + G.flow * 0.04); hiss(0.07, 1200, 0.04); } if (every('svs', 0.15)) steam(MUG.x, 56, MUG.z); }
+    if (!G.done && G.mug >= 0.76) { G.done = true; G.tiltT = 0; G.idle = 0; }
   }
   if (G.step === 'end' && every('est', 0.25)) steam(MUG.x, 56, MUG.z);
 }
 function steam(x, y, z) { const q = project(x + Math.random() * 16 - 8, y, z); puffs.push({ x: q.x, y: q.y, vx: Math.random() * 6 - 3, vy: -14, l: 1.3, c: 'steam' }); }
 function finish() {
   const o = order(), got = { bean: G.bean, grind: G.grind, temp: G.tempAt, time: G.timeAt }, keys = Object.keys(got), m = G.marks;
-  const miss = keys.filter((k) => got[k] !== o[k]), taste = keys.reduce((a, k) => a + Math.max(0, 14 - Math.abs(got[k] - o[k]) * 9), 0), skill = ['mill', 'pour', 'foam', 'press', 'serve'].reduce((a, k) => a + [2, 6, 9][m[k] ?? 0], 0);
+  const miss = keys.filter((k) => got[k] !== o[k]), taste = keys.reduce((a, k) => a + Math.max(0, 14 - Math.abs(got[k] - o[k]) * 9), 0), skill = ['mill', 'pour', 'press'].reduce((a, k) => a + [4, 10, 15][m[k] ?? 0], 0);
   const total = Math.max(0, Math.round(Math.min(100, taste + skill - 1 - Math.min(10, G.mud * 8) + 0))), stars = total >= 88 ? 3 : total >= 68 ? 2 : total >= 45 ? 1 : 0;
   const body = got.grind - o.grind + got.time - o.time;
   const key = stars === 3 ? 'good' : got.bean !== o.bean ? 'bean' : body > 0 ? 'strong' : body < 0 ? 'weak' : got.temp < o.temp ? 'hot' : got.temp > o.temp ? 'cold' : G.mud > 0.3 ? 'mud' : 'ok';
   best[oi] = Math.max(best[oi] || 0, stars); try { localStorage.setItem('hand', JSON.stringify(best)); } catch { /* 保存できなくても遊べる */ }
   const expr = stars >= 2 ? 'smile' : key === 'ok' ? 'normal' : 'surprise';
   setGuest(drawGuest(o.id, expr)); face(expr); G.step = 'end'; moveCamera('end', 0, true); controls(); if (stars === 3) chime(4);
-  const row = (a, b) => `<li>${a}<i>${b}</i></li>`, sk = { mill: '挽き', pour: '湯', foam: '泡くずし', press: '押し', serve: '注ぎ' };
-  $('card').innerHTML = `<strong>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</strong> ${total}点<br>${o.who}「${SAY[key][o.id]}」<ul>${keys.map((k, i) => row(`${LABEL[k]}:${NAMES[k][got[k]]}`, got[k] === o[k] ? '○' : `→${NAMES[k][o[k]]}`) + (Object.keys(sk)[i] ? row(sk[Object.keys(sk)[i]], ['△', '○', '◎'][m[Object.keys(sk)[i]] ?? 0]) : '')).join('')}${row('雑味', G.mud > 0.3 ? 'あり' : 'なし')}${row('注ぎ', ['△', '○', '◎'][m.serve ?? 0])}</ul>`;
+  const row = (a, b) => `<li>${a}<i>${b}</i></li>`, sk = { mill: '挽き', pour: '湯', press: '押し' };
+  $('card').innerHTML = `<strong>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</strong> ${total}点<br>${o.who}「${SAY[key][o.id]}」<ul>${keys.map((k, i) => row(`${LABEL[k]}:${NAMES[k][got[k]]}`, got[k] === o[k] ? '○' : `→${NAMES[k][o[k]]}`) + (Object.keys(sk)[i] ? row(sk[Object.keys(sk)[i]], ['△', '○', '◎'][m[Object.keys(sk)[i]] ?? 0]) : row('雑味', G.mud > 0.3 ? 'あり' : 'なし'))).join('')}</ul>`;
   $('card').hidden = false;
 }
 
@@ -170,9 +163,8 @@ function overlay() {
     if (G.turns < 0.3) { const a = T * 3.2, p = project(MILL.x + Math.cos(a) * MILL.r * 1.35, MILL.h, MILL.z + Math.sin(a) * MILL.r * 1.35); txt('●', p.x, p.y + 3, '#fff1b0', 9); txt('ぐるぐる回す', q.x, q.y - 34, '#fff1b0', 10); }
   }
   if (s === 'pour') { dial(36, 42, 1 - G.temp, NAMES.temp, order().temp, '湯の熱さ'); const q = project(PRESS.x - 32, PRESS.line, PRESS.z); txt('ここまで ▶', q.x - 2, q.y + 3, '#f0c46a', 9, 'right'); if (!G.water && G.tempAt === null && third(1 - G.temp) === order().temp && G.time > 0.9) txt('いまだ', 36, 66, '#ffe27a', 12); }
-  if (s === 'steep') { const q = project(118, 62, -26); dial(Math.min(162, q.x + 2), 42, G.steep, NAMES.time, order().time, '浸す時間'); if (third(G.steep) === order().time) txt('いまだ', Math.min(162, q.x + 2), 66, '#ffe27a', 12); txt(`泡 あと${CLUMPS.length - G.broken}`, 96, 212, '#efe4c8', 10); }
-  if (s === 'press') { const x = 168, y = 56, h = 110, m = 1.3, l = limit(); g.fillStyle = '#1c0d07d9'; g.fillRect(x - 3, y - 3, 14, h + 6); g.fillStyle = '#b04a34'; g.fillRect(x, y, 8, h * (1 - l / m)); g.fillStyle = '#86b65e'; g.fillRect(x, y + h * (1 - l / m), 8, (h * l) / m); g.fillStyle = '#fff'; g.fillRect(x - 5, y + h * (1 - clamp(G.v / m)) - 1, 18, 2.6); txt('速さ', x + 4, y + h + 14, '#efe4c8', 9); if (G.lid >= 1 && G.plunge < 0.04) txt('↓', 96, 48 + Math.sin(T * 6) * 3, '#fff1b0', 20); }
-  if (s === 'serve' && G.mug < 0.05) txt('↓ 傾ける', 130, 196 + Math.sin(T * 5) * 2, '#fff1b0', 12);
+  if (s === 'press' && G.lid >= 1 && G.timeAt === null) { dial(36, 42, G.steep, NAMES.time, order().time, '浸す時間'); if (third(G.steep) === order().time) txt('いまだ', 36, 66, '#ffe27a', 12); }
+  if (s === 'press') { const x = 168, y = 56, h = 110, m = 1.3, l = limit(); g.fillStyle = '#1c0d07d9'; g.fillRect(x - 3, y - 3, 14, h + 6); g.fillStyle = '#b04a34'; g.fillRect(x, y, 8, h * (1 - l / m)); g.fillStyle = '#86b65e'; g.fillRect(x, y + h * (1 - l / m), 8, (h * l) / m); g.fillStyle = '#fff'; g.fillRect(x - 5, y + h * (1 - clamp(G.v / m)) - 1, 18, 2.6); txt('速さ', x + 4, y + h + 14, '#efe4c8', 9); if (G.lid >= 1 && G.plunge < 0.04 && third(G.steep) === order().time) txt('↓', 96, 48 + Math.sin(T * 6) * 3, '#fff1b0', 20); }
 }
 let prev = performance.now();
 function frame(now) {

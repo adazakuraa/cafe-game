@@ -79,7 +79,7 @@ const pframe = group(ring(30.8, 1.6, steel, 99), ring(30.8, 3, steel, 5), ring(3
 for (const a of [0.9, 2.25, 4.03, 5.4]) pframe.add(mesh(new THREE.BoxGeometry(3, 96, 1.5), steel, Math.sin(a) * 31, 52, Math.cos(a) * 31));
 const phandle = mesh(new THREE.TorusGeometry(30, 3.6, 14, 40, Math.PI), knobWood, 30, 58);
 phandle.rotation.z = -Math.PI / 2; phandle.scale.set(1, 0.6, 1);
-const lid = lathe([[0, 109], [12, 108.5], [30, 104], [32, 100], [29, 99]], steel);
+const lid = lathe([[29, 99], [32, 100], [30, 104], [12, 108.5], [0, 109]], steel);
 const rod = group(cyl(1.7, 1.7, 100, steel, 0, 50, 0), cyl(26.5, 26.5, 2.4, steel, 0, 0, 0, 48), ring(25.5, 1, brass, 1.4), lathe([[0, 98], [6, 99], [9, 105], [6, 111], [0, 112]], knobWood, 32));
 press.add(vol, pglass, pframe, phandle, lid, rod);
 /* 浮いた粉のかたまり */
@@ -89,12 +89,9 @@ for (let i = 0; i < 30; i++) {
   const m = mesh(new THREE.DodecahedronGeometry(6.2, 0), std(0x9a6a40, { roughness: 1, flatShading: true }));
   m.scale.y = 0.5; m.castShadow = false; m.rotation.y = i;
   press.add(m);
-  CLUMPS.push({ m, x: Math.cos(a) * r, z: Math.sin(a) * r, wet: 0, sunk: 0 });
+  CLUMPS.push({ m, x: Math.cos(a) * r, z: Math.sin(a) * r, wet: 0 });
 }
 const foam = mesh(new THREE.CylinderGeometry(26.6, 26.6, 1, 48), std(0xc08a50, { roughness: 0.8 })); foam.castShadow = false; press.add(foam);
-
-/* ── 匙 ── */
-const spoon = MAKE.spoon(0); root.add(spoon);
 
 /* ── 砂時計 ── */
 const SAND = new THREE.Vector3(118, 0, -26);
@@ -127,8 +124,8 @@ export function setGuest(canvas) {
 
 /* ── カメラ ── */
 const VIEWS = {
-  bean: [[-118, 18, -4], 470, 42], mill: [[-112, 46, 52], 340, 52], pour: [[42, 50, -14], 430, 44], steep: [[74, 52, 0], 300, 54],
-  press: [[70, 78, 0], 410, 26], serve: [[22, 52, 14], 380, 42], end: [[-24, 34, 0], 520, 20],
+  bean: [[-118, 18, -4], 470, 42], mill: [[-112, 46, 52], 340, 52], pour: [[42, 50, -14], 430, 44],
+  press: [[66, 92, 0], 500, 26], serve: [[22, 52, 14], 380, 42], end: [[-24, 34, 0], 520, 20],
 };
 const cam = { t: new THREE.Vector3(...VIEWS.bean[0]), d: VIEWS.bean[1], p: VIEWS.bean[2] };
 camera.fov = 24; camera.aspect = VW / VH; camera.near = 50; camera.far = 2000;
@@ -198,19 +195,16 @@ export function render(G, dt, t) {
   vol.visible = G.water > 0.02;
   const late = ss === 'press' || ss === 'serve' || ss === 'end';
   for (const q of CLUMPS) {
-    q.m.visible = ss !== 'end' && !late && q.sunk < 1 && G.ground >= 1 && (G.beanT >= 1);
-    q.m.position.set(q.x, surfaceY + 1.5 - q.sunk * 22 + (G.water > 0.1 ? Math.sin(t * 2 + q.x) * 0.4 : 0), q.z);
+    q.m.visible = (!late || (ss === 'press' && G.plunge < 0.03)) && G.ground >= 1 && (G.beanT >= 1);
+    q.m.position.set(q.x, surfaceY + 1.5 + (G.water > 0.1 ? Math.sin(t * 2 + q.x) * 0.4 : 0), q.z);
     q.m.material.color.set('#a87748').lerp(new THREE.Color('#4a2712'), q.wet);
-    const puff = 1 + (ss === 'steep' ? 0.25 * Math.min(1, G.steep * 3) : 0); q.m.scale.set(puff, 0.55 * puff, puff);
+    const puff = 1 + (ss === 'press' ? 0.25 * Math.min(1, G.steep * 3) : 0); q.m.scale.set(puff, 0.55 * puff, puff);
   }
-  foam.visible = (ss === 'steep' || (ss === 'press' && G.plunge < 0.02)) && G.water > 0.3; foam.position.y = surfaceY - 0.3;
+  foam.visible = ss === 'press' && G.plunge < 0.02 && G.water > 0.3; foam.position.y = surfaceY - 0.3;
   lid.visible = rod.visible = late; lid.position.y = rod.visible ? (1 - G.lid) * 40 : 0;
   rod.position.y = surfaceY + 2 - G.plunge * (surfaceY - 12) + (1 - G.lid) * 40;
-  /* 匙 */
-  spoon.visible = ss === 'steep' && G.sx !== null;
-  if (spoon.visible) { spoon.position.set(G.sx, surfaceY - 3, G.sz); spoon.rotation.set(0.5, 0, 0.3); spoon.scale.setScalar(1.35); }
   /* 砂時計 */
-  topS.set(0.95 * (1 - G.steep)); botS.set(0.06 + 0.84 * G.steep); fall.visible = ss === 'steep' || (ss === 'press' && G.steep < 1);
+  topS.set(0.95 * (1 - G.steep)); botS.set(0.06 + 0.84 * G.steep); fall.visible = ss === 'press' && G.timeAt === null && G.steep < 1;
   hg.visible = ss !== 'end';
   /* マグ */
   const f = Math.min(1.02, G.mug); coffee.visible = crema.visible = f > 0.01;
