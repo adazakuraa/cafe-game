@@ -24,7 +24,7 @@ app.innerHTML = `
     <button type="button" class="toggle sample" aria-expanded="false">見本</button>
     <button type="button" class="toggle pocket" aria-expanded="false">手帳</button>
     <div class="status" hidden></div>
-    <button type="button" class="plate" hidden><span></span><span></span></button>
+    <div class="plate" aria-hidden="true" hidden><span></span><span></span></div>
   </div>
   <div class="panel" hidden>
     <div class="switch modes" role="group" aria-label="内容"></div>
@@ -150,6 +150,8 @@ let seated: GuestId | null = null;
 let lit = false;
 /** 出入りの途中か。数字は、途中で別の場面に移ったことを知るため */
 let busy = false, turn = 0;
+/** 開店の支度が済み、次に札を返すところか */
+let opens = false;
 
 /** 途中の動きをやめて、今の場面に落ち着かせる */
 function settle(): void {
@@ -161,6 +163,7 @@ function settle(): void {
   $<HTMLElement>('.plate').hidden = true;
   seated = null;
   lit = false;
+  opens = false;
 }
 
 /** 客の足音と腰かける音 */
@@ -213,21 +216,30 @@ async function present(next: View): Promise<void> {
     } else cafe?.curtains(true, true);
   }
   if (gone()) return;
-  if (next.phase === 'sign') {
+  const justOpened = opens && next.phase !== 'sign';
+  opens = next.phase === 'sign';
+  if (justOpened) {
+    // 札を見せる → 返す → 「営業中」をしばらく見せる → 静かな店で客を待つ
+    narrate('');
     plate.className = 'plate';
     plate.hidden = false;
-    plate.onclick = () => next.choices[0][1]();
-  } else if (!plate.hidden) {
-    narrate(opening.opened);
-    plate.onclick = null;
+    await wait(1000);
+    if (gone()) return;
     play('sign');
     plate.classList.add('open');
-    await wait(1100);
+    await wait(900);
+    if (gone()) return;
+    narrate(opening.opened);
+    play('bell', 0.35);
+    plate.classList.add('shine');
+    await wait(2200);
     if (gone()) return;
     plate.classList.add('away');
-    await wait(350);
+    await wait(400);
     if (gone()) return;
     plate.hidden = true;
+    await wait(1800);
+    if (gone()) return;
   }
   if (who && seated !== who) {
     cafe?.prepare(who);
