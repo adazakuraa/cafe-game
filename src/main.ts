@@ -55,6 +55,8 @@ let lit = false;
 let busy = false, turn = 0;
 /** 開店の支度が済み、次に札を返すところか */
 let opens = false;
+/** 閉店の前で、次に札を戻すところか */
+let closes = false;
 
 /** 途中の動きをやめて、今の場面に落ち着かせる */
 function settle(): void {
@@ -67,6 +69,7 @@ function settle(): void {
   seated = null;
   lit = false;
   opens = false;
+  closes = false;
 }
 
 /** 客の足音と腰かける音 */
@@ -101,11 +104,25 @@ async function present(next: View): Promise<void> {
     await wait(500);
     if (gone()) return;
   }
-  if (next.phase === 'dark') {
-    const dark = () => { setScene(next); cafe?.setGuest(next.guest, 'normal', false); cafe?.lights(false, true); cafe?.curtains(false, true); lit = false; };
+  const justClosed = closes && next.phase !== 'closing';
+  closes = next.phase === 'closing';
+  const dark = () => { setScene(next); cafe?.setGuest(next.guest, 'normal', false); cafe?.lights(false, true); cafe?.curtains(false, true); lit = false; };
+  if (justClosed) {
+    // 札を「準備中」に返して、暗転する。明けると次の日の朝
+    narrate('');
+    plate.className = 'plate open';
+    plate.hidden = false;
+    await wait(900);
+    if (gone()) return;
+    play('sign');
+    plate.classList.remove('open');
+    await wait(1600);
+    if (gone()) return;
+    await curtain(() => { if (!gone()) { plate.hidden = true; dark(); } }, next.note);
+  } else if (next.phase === 'dark') {
     if (lit) await curtain(() => { if (!gone()) { dark(); narrate(''); } });
     else dark();
-  } else if (!lit && next.phase !== 'closed') {
+  } else if (!lit) {
     lit = true;
     cafe?.lights(true, next.phase !== 'sign');
     if (next.phase === 'sign') {
@@ -133,39 +150,13 @@ async function present(next: View): Promise<void> {
     await wait(900);
     if (gone()) return;
     narrate(opening.opened);
-    await wait(900);
+    await wait(2200);
     if (gone()) return;
     narrate(waitingFor);
     plate.classList.add('away');
     await wait(400);
     if (gone()) return;
     plate.hidden = true;
-    await wait(1800);
-    if (gone()) return;
-  }
-  if (next.phase === 'closed' && lit) {
-    // 札を戻す → カーテンを閉める → 灯りを消す
-    setScene(next);
-    narrate('');
-    plate.className = 'plate open';
-    plate.hidden = false;
-    await wait(900);
-    if (gone()) return;
-    play('sign');
-    plate.classList.remove('open');
-    await wait(1500);
-    if (gone()) return;
-    plate.classList.add('away');
-    await wait(400);
-    if (gone()) return;
-    plate.hidden = true;
-    play('curtain');
-    cafe?.curtains(false);
-    await wait(1600);
-    if (gone()) return;
-    play('lamp');
-    cafe?.lights(false);
-    lit = false;
     await wait(1200);
     if (gone()) return;
   }

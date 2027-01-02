@@ -16,8 +16,10 @@ export type View = {
   notebook: { id: string; text: string }[];
   tell: ((ids: string[]) => void) | null;
   status: string; time: number; map: text.Outcome | null; empty?: boolean;
-  /** 店の支度。dark=灯りをつける前、sign=開店の前、closing=閉店の前、closed=閉店の演出のあと */
+  /** 店の支度。dark=灯りをつける前、sign=開店の前、closing=閉店の前、closed=最後の日の閉店後 */
   phase?: 'dark' | 'sign' | 'closing' | 'closed';
+  /** 朝になる前の暗い画面に出す文 */
+  note?: { text: string; hint: string };
 };
 
 /** 閉店の確認用の版(`vite build --mode closing`)。最後の客が帰る直前から始まり、記録は本編と分ける */
@@ -73,12 +75,12 @@ export function createStory(show: (view: View) => void) {
   }
 
   /** 開店の支度。客はこのあとに来る */
-  function opening(): void {
+  function opening(note?: View['note']): void {
     const scene = { name: '', empty: true };
     const first = text.days[s.day][0];
     say(first, ['n', text.opening.dark[s.day]], [[text.opening.light, () => {
       say(first, ['n', ''], [[text.opening.open, next]], { ...scene, phase: 'sign' });
-    }]], { ...scene, phase: 'dark' });
+    }]], { ...scene, phase: 'dark', note });
   }
 
   function arrive(): void {
@@ -156,14 +158,14 @@ export function createStory(show: (view: View) => void) {
   }
 
   function closed(): void {
-    const over = s.day >= text.days.length - 1;
-    const line = over ? text.closing.last : `${text.closing.done}${text.handwriting[s.day]}`;
-    const choices: View['choices'] = over ? [[text.closing.restart, restart]] : [[text.closing.tomorrow, () => {
-      s.day += 1; s.time = text.OPEN; s.queue = [...text.days[s.day]]; s.visited = false;
-      save();
-      opening();
-    }]];
-    say(text.days[s.day][0], ['n', line], choices, { name: '', empty: true, status: `${s.day + 1}日目　閉店`, time: text.CLOSE, phase: 'closed' });
+    if (s.day >= text.days.length - 1) {
+      say(text.days[s.day][0], ['n', text.closing.last], [[text.closing.restart, restart]], { name: '', empty: true, status: `${s.day + 1}日目　閉店`, time: text.CLOSE, phase: 'closed' });
+      return;
+    }
+    const page = text.handwriting[s.day];
+    s.day += 1; s.time = text.OPEN; s.queue = [...text.days[s.day]]; s.visited = false;
+    save();
+    opening({ text: page, hint: text.closing.wake });
   }
 
   const start = () => (s.guest ? arrive() : s.time === text.OPEN ? opening() : next());

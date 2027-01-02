@@ -9,11 +9,18 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 export function createCurtain(app: HTMLElement) {
   const black = Object.assign(document.createElement('div'), { className: 'black' });
   app.append(black);
-  return async (change: () => void, hold = 350) => {
+  /** note があれば暗い画面に出し、ふれるまで待つ */
+  return async (change: () => void, note?: { text: string; hint: string }) => {
     black.classList.add('on');
     await wait(600);
     change();
-    await wait(hold);
+    if (note) {
+      const page = Object.assign(document.createElement('button'), { type: 'button', textContent: note.text });
+      page.append(Object.assign(document.createElement('small'), { textContent: note.hint }));
+      black.append(page);
+      await new Promise<void>((done) => page.addEventListener('click', () => done(), { once: true }));
+      page.remove();
+    } else await wait(350);
     black.classList.remove('on');
   };
 }
