@@ -209,13 +209,15 @@ function overlay() {
   if (s === 'press' && G.lid >= 1 && G.timeAt === null) { dial(36, 42, G.steep, NAMES.time, order().time, '浸す時間'); if (third(G.steep) === order().time) txt('いまだ', 36, 66, '#ffe27a', 12); }
   if (s === 'serve' && G.menu !== 'aulait' && G.mug < 0.03 && !ptr) { txt('↓ なぞって傾ける', 96, 200 + Math.sin(T * 5) * 2, '#fff1b0', 12); }
   if (s === 'serve' && !both() && !G.done && Math.abs(G.mug + G.flow * 0.03 - G.line) < 0.055) txt('いまだ', 96, 40, '#ffe27a', 15);
-  /* 左から牛乳、右からコーヒーが伸びて、金色の印で出会えばちょうどいい */
+  /* 目盛りはカップの中身。左が牛乳、その右にコーヒーを積むので、後からどちらを足しても伸びる。
+     白は1つ目の金色の印まで、全体は2つ目の印までがちょうどいい */
   if (both()) {
-    const x = 26, y = 30, w = 140, o = x + w * order().milk, m = Math.min(w, (w * G.milk) / G.line), k = Math.min(w, (w * (G.mug - G.milk)) / G.line);
-    g.fillStyle = '#1c0d07e0'; g.fillRect(x - 8, y - 20, w + 16, 38); g.fillStyle = '#5d4638'; g.fillRect(x, y, w, 10);
-    g.fillStyle = '#9a4f22'; g.fillRect(x + w - k, y, k, 10); g.fillStyle = '#fbf3e2'; g.fillRect(x, y, m, 10);
-    g.fillStyle = '#ffce5a'; g.fillRect(o - 1.5, y - 5, 3, 20); txt('▼', o, y - 5, '#ffce5a', 9);
-    txt('牛乳', x + 12, y - 7, '#fbf3e2', 10); txt('コーヒー', x + w - 21, y - 7, '#e9a063', 10);
+    const x = 26, y = 30, w = 140, full = 1.02, at = (v) => x + w * clamp(v / full), m = at(G.milk), all = at(G.mug);
+    g.fillStyle = '#1c0d07e0'; g.fillRect(x - 8, y - 20, w + 16, 46); g.fillStyle = '#5d4638'; g.fillRect(x, y, w, 10);
+    g.fillStyle = '#fbf3e2'; g.fillRect(x, y, m - x, 10); g.fillStyle = '#b0602c'; g.fillRect(m, y, Math.max(0, all - m), 10);
+    for (const v of [order().milk * G.line, G.line]) { g.fillStyle = '#ffce5a'; g.fillRect(at(v) - 1, y - 4, 2, 18); txt('▼', at(v), y - 4, '#ffce5a', 9); }
+    txt('牛乳', x + 12, y - 8, '#fbf3e2', 10); txt('コーヒー', x + w - 21, y - 8, '#e9a063', 10);
+    txt('牛乳の分', at(order().milk * G.line), y + 22, '#fbf3e2', 8); txt('合計', at(G.line), y + 22, '#ffce5a', 8);
     if (!G.done) { const b = Math.sin(T * 5) * 2; txt('↓ 牛乳', 40, 204 + b, G.hands.milk ? '#ffe27a' : '#fff1b0', 12); txt('↓ コーヒー', 148, 204 + b, G.hands.coffee ? '#ffe27a' : '#fff1b0', 12); }
   }
   if (s === 'cream') { const left = clamp(1 - G.piped / 150); g.fillStyle = '#1c0d07c0'; g.fillRect(36, 208, 120, 6); g.fillStyle = G.piped > 110 ? '#d0603f' : '#fff3dc'; g.fillRect(36, 208, 120 * left, 6); txt(G.cover >= 0.95 ? '指をはなす' : `覆えた所 ${Math.round(G.cover * 100)}%`, 96, 203, '#efe4c8', 10); if (!G.piped) { const a = T * 3, p = project(MUG.x + Math.cos(a) * 16, 42, MUG.z + Math.sin(a) * 16); txt('●', p.x, p.y + 3, '#c0702c', 9); txt('円を描く', 96, 30, '#fff1b0', 12); } }
