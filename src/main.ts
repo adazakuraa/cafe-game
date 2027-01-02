@@ -11,16 +11,6 @@ const looks = {
 };
 let look: keyof typeof looks = 'full';
 /** 物語の試作と、人物の見本のどちらを出しているか */
-/** 文字の見本。利用者が選んだら一つに絞る */
-const fonts = { 'BIZ UDPGothic': 'UDゴシック', 'Zen Maru Gothic': '丸ゴシック', 'Klee One': '手書き風', 'Shippori Antique': 'アンチック', 'BIZ UDPMincho': 'UD明朝', DotGothic16: 'ドット' };
-let font = 'BIZ UDPGothic';
-try { const saved = localStorage.getItem('cafe-font'); if (saved && saved in fonts) font = saved; } catch { /* 保存できない場所では、開いている間だけ覚える */ }
-const setFont = (id: string) => {
-  font = id;
-  document.documentElement.style.setProperty('--font', `'${id}', sans-serif`);
-  try { localStorage.setItem('cafe-font', id); } catch { /* 同上 */ }
-};
-setFont(font);
 let mode: 'story' | 'sample' = 'story';
 let picked: string[] = [];
 let view: View;
@@ -35,7 +25,6 @@ app.innerHTML = `
   </div>
   <div class="panel" hidden>
     <div class="switch modes" role="group" aria-label="内容"></div>
-    <div class="switch fonts" role="group" aria-label="文字"></div>
     <div class="switch times" role="group" aria-label="時間帯"></div>
     <div class="switch looks" role="group" aria-label="見た目の比較"></div>
     <div class="roster" role="group" aria-label="客"></div>
@@ -97,11 +86,6 @@ roster.replaceChildren(...ids.map((id) => {
 }));
 
 function render(): void {
-  $('.fonts').replaceChildren(...Object.entries(fonts).map(([id, label]) => {
-    const b = button(label, id === font, () => { setFont(id); render(); });
-    b.style.fontFamily = `'${id}'`;
-    return b;
-  }));
   $('.modes').replaceChildren(
     button('物語の試作', mode === 'story', () => { mode = 'story'; picked = []; story.refresh(); }),
     button('人物の見本', mode === 'sample', () => { mode = 'sample'; render(); }),
