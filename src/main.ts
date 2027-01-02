@@ -1,5 +1,5 @@
 import './style.css';
-import type { GuestId } from './art/figures';
+import { drawGuest, type GuestId } from './art/figures';
 import { createCafe, times, type TimeId } from './scene/cafe';
 import { guests } from './data/guests';
 
@@ -18,7 +18,7 @@ app.innerHTML = `
   <div class="panel" hidden>
     <div class="switch times" role="group" aria-label="時間帯"></div>
     <div class="switch looks" role="group" aria-label="見た目の比較"></div>
-    <div class="switch tabs" role="group" aria-label="客"></div>
+    <div class="roster" role="group" aria-label="客"></div>
   </div>
   <div class="talk">
     <div class="box" aria-live="polite"><div class="name"></div><p class="line"></p></div>
@@ -44,6 +44,22 @@ try {
   canvas.replaceWith(Object.assign(document.createElement('p'), { className: 'nogl', textContent: 'この端末では店内を表示できません(WebGLが必要です)。' }));
 }
 
+/** 客の一覧。顔を押すと、その客がカウンターに座る。 */
+const ids: GuestId[] = ['yuno', 'theo', 'bald', ...(Object.keys(guests) as GuestId[]).filter((id) => !['yuno', 'theo', 'bald'].includes(id))];
+const roster = $<HTMLElement>('.roster');
+roster.replaceChildren(...ids.map((id) => {
+  const b = button('', false, () => { state.guest = id; state.node = 'start'; render(); });
+  b.dataset.id = id;
+  const portrait = document.createElement('canvas');
+  portrait.width = 72;
+  portrait.height = 80;
+  portrait.getContext('2d')!.drawImage(drawGuest(id, 'normal'), 12, 0, 72, 80, 0, 0, 72, 80);
+  const label = document.createElement('span');
+  label.textContent = guests[id].name;
+  b.append(portrait, label);
+  return b;
+}));
+
 function render(): void {
   const guest = guests[state.guest];
   const node = guest.nodes[state.node];
@@ -61,8 +77,7 @@ function render(): void {
     button(times[id].label, id === state.time, () => { state.time = id; render(); })));
   $('.looks').replaceChildren(...(Object.keys(looks) as (keyof typeof looks)[]).map((id) =>
     button(looks[id], id === look, () => { look = id; render(); })));
-  $('.tabs').replaceChildren(...(Object.keys(guests) as GuestId[]).map((id) =>
-    button(guests[id].name, id === state.guest, () => { state.guest = id; state.node = 'start'; render(); })));
+  for (const b of roster.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.id === state.guest));
   $('.choices').replaceChildren(...node.choices.map(([label, next]) =>
     button(label, null, () => { state.node = next; render(); })));
 }

@@ -175,7 +175,7 @@ export function createCafe(canvas: HTMLCanvasElement) {
   function setGuest(id: GuestId, expr: Expr) {
     const material = guest.material as THREE.MeshStandardMaterial;
     material.map = material.emissiveMap = guestTexture(id, expr);
-    drink.color.set(id === 'yuno' ? 0xc4621f : 0x4a2210); // ユノはお茶、ほかは珈琲
+    drink.color.set(['yuno', 'tokiwa', 'olga'].includes(id) ? 0xc4621f : 0x4a2210); // お茶の客と珈琲の客
   }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');

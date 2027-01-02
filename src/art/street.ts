@@ -4,8 +4,8 @@ export type ViewTime = 'morning' | 'evening' | 'night' | 'rain';
 
 /** 昼の色で描いてから、時間帯の色を掛け合わせる。実際の街に近いよう、色味は控えめに変える。 */
 const light: Record<ViewTime, { sky: [string, string]; tint: string; lit: string | null; lamp: boolean }> = {
-  morning: { sky: ['#b2c6d6', '#e4e6e0'], tint: '#f4f4f0', lit: null, lamp: false },
-  evening: { sky: ['#98a6ba', '#dcc8b0'], tint: '#c8b8ac', lit: '#e4d0a8', lamp: false },
+  morning: { sky: ['#acbccc', '#e8dcca'], tint: '#eeeae4', lit: null, lamp: false },
+  evening: { sky: ['#aabccc', '#e6dac8'], tint: '#ece8e2', lit: null, lamp: false },
   night: { sky: ['#14171f', '#272b35'], tint: '#46444a', lit: '#dcbc84', lamp: true },
   rain: { sky: ['#242932', '#40454e'], tint: '#3e4248', lit: '#d4b680', lamp: true },
 };
