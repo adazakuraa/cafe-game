@@ -357,6 +357,11 @@ export const cast = {
     jaw: [11, 16, 6, 49, 2], face: { eye: ['sharp', 5, 1, 2, -1], brow: [8, 2, 2, 1, 4], nose: ['bridge', 7], mouth: [5, -2, 2] }, item: items.mask }),
   itsuki: person({ build: 'broad', hair: 'crop', color: 'black', wear: 'happi', coat: 'blue', inner: 'white', hat: 'tenugui',
     jaw: [13.5, 19, 12, 46, 7], face: { eye: ['line', 3, 0, 1, 0], brow: [7, 0, -1, 2, 4], nose: ['flat', 6], mouth: [8, 1, 0] }, item: items.tofu }),
+  /** 地図の老人。物語の過去の客 */
+  inami: person({ build: 'sloped', face: { eye: ['line', 4, 1, -1, 0], brow: [7, -2, 2, 2, 3], nose: ['bridge', 6], mouth: [7, 1, 0] }, jaw: [11.5, 16, 10, 48, 5],
+    hair: 'bald', color: 'grey', wear: 'kimono', coat: 'brown', inner: 'grey', old: true,
+    extra: (p) => { p.shape(union(ellipse(48, 13, 4, 3), poly(45, 15, 51, 15, 53, 19, 43, 19)), hair.grey); },
+    item: (p) => { p.shape(ellipse(48, 95, 10, 7), ['#6a4a1c', '#a87c30', '#d8ac54']); p.shape(ellipse(48, 95, 6, 4), cloth.cream); p.line(48, 95, 52, 92, '#8e2e2c'); p.line(48, 95, 45, 97, '#28335a'); } }),
   hachi,
 };
 

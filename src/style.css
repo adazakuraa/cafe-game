@@ -46,3 +46,11 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 .choices.many button { min-height: 40px; padding: 4px 16px; font-size: 14px; }
 .roster button { position: relative; }
 .roster button:not([data-mark=''])::after { content: attr(data-mark); position: absolute; top: 2px; right: 2px; padding: 0 3px; border-radius: 3px; background: var(--brass); color: var(--ink); font-size: 10px; }
+
+.status { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; white-space: nowrap; padding: 3px 14px; border: 1.5px solid var(--brass); border-radius: 20px; background: rgba(44, 30, 24, .8); font-size: 13px; font-variant-numeric: tabular-nums; }
+.status[hidden], .name[hidden], .switch[hidden], .roster[hidden], .tell[hidden] { display: none; }
+.memo button { width: 100%; text-align: left; font-weight: 500; font-size: 13px; line-height: 1.5; padding: 6px 8px; border: 1.5px solid #8a6a3f; border-radius: 4px; background: #4a2d20; color: var(--paper); }
+.memo button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
+.tell { position: sticky; bottom: 0; flex: none; min-height: 44px; border: 1.5px solid var(--brass); border-radius: 22px; background: var(--brass); color: var(--ink); }
+.tell:disabled { background: #4a2d20; color: var(--paper); }
+.memo li:has(button) { list-style: none; margin-left: -14px; }

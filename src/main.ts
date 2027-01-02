@@ -2,12 +2,17 @@ import './style.css';
 import { drawGuest, type GuestId } from './art/figures';
 import { createCafe, times, type TimeId } from './scene/cafe';
 import { guests } from './data/guests';
+import { createStory, type View } from './story';
 
 const state: { time: TimeId; guest: GuestId; node: string } = { time: 'evening', guest: 'yuno', node: 'start' };
 const looks = {
   full: '光と影', sharp: 'ぼけなし', old: '今まで',
 };
 let look: keyof typeof looks = 'full';
+/** 物語の試作と、人物の見本のどちらを出しているか */
+let mode: 'story' | 'sample' = 'story';
+let picked: string[] = [];
+let view: View;
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -15,14 +20,17 @@ app.innerHTML = `
     <canvas role="img"></canvas>
     <button type="button" class="toggle sample" aria-expanded="false">見本</button>
     <button type="button" class="toggle pocket" aria-expanded="false">手帳</button>
+    <div class="status" hidden></div>
   </div>
   <div class="panel" hidden>
+    <div class="switch modes" role="group" aria-label="内容"></div>
     <div class="switch times" role="group" aria-label="時間帯"></div>
     <div class="switch looks" role="group" aria-label="見た目の比較"></div>
     <div class="roster" role="group" aria-label="客"></div>
   </div>
   <div class="panel notebook" hidden>
     <ul class="memo"></ul>
+    <button type="button" class="tell" hidden></button>
   </div>
   <div class="talk">
     <div class="box" aria-live="polite"><div class="name"></div><p class="line"></p></div>
@@ -77,6 +85,15 @@ roster.replaceChildren(...ids.map((id) => {
 }));
 
 function render(): void {
+  $('.modes').replaceChildren(
+    button('物語の試作', mode === 'story', () => { mode = 'story'; picked = []; story.refresh(); }),
+    button('人物の見本', mode === 'sample', () => { mode = 'sample'; render(); }),
+    button('試作を最初から', null, () => { mode = 'story'; closeSheets(); story.restart(); }));
+  for (const el of [$<HTMLElement>('.times'), roster]) el.hidden = mode === 'story';
+  $<HTMLElement>('.status').hidden = mode !== 'story';
+  if (mode === 'story') return renderStory();
+  $<HTMLElement>('.tell').hidden = true;
+  cafe?.setMap(null);
   const guest = guests[state.guest];
   const node = guest.nodes[state.node];
   cafe?.setTime(state.time);
@@ -85,6 +102,7 @@ function render(): void {
   canvas.setAttribute('aria-label', `カフェの店内、${times[state.time].label}。カウンターの向こうに${guest.name}がいる`);
 
   const name = $<HTMLElement>('.name');
+  name.hidden = false;
   name.textContent = guest.name;
   name.style.background = guest.color;
   $('.line').textContent = node.line;
@@ -117,9 +135,56 @@ function render(): void {
   }) : [Object.assign(document.createElement('li'), { textContent: 'まだ何も書いていない' })]));
 }
 
+function renderStory(): void {
+  cafe?.setTime(view.time < 15 * 60 ? 'morning' : view.time < 18 * 60 ? 'evening' : 'night', view.time);
+  cafe?.setLight(look !== 'old', look === 'full');
+  cafe?.setGuest(view.guest, view.expr, !view.empty);
+  cafe?.setMap(view.map);
+  canvas.setAttribute('aria-label', `カフェの店内。${view.status}`);
+  $('.status').textContent = view.status;
+
+  const name = $<HTMLElement>('.name');
+  name.hidden = !view.name;
+  name.textContent = view.name;
+  name.style.background = view.color;
+  $('.line').textContent = view.line;
+  if (view.small) $('.line').append(Object.assign(document.createElement('small'), { textContent: view.small }));
+  $('.looks').replaceChildren(...(Object.keys(looks) as (keyof typeof looks)[]).map((id) =>
+    button(looks[id], id === look, () => { look = id; render(); })));
+
+  $('.choices').replaceChildren(...view.choices.map(([label, run]) => button(label, null, () => { picked = []; run(); })));
+  $('.choices').classList.toggle('many', view.choices.length > 2);
+
+  picked = picked.filter((id) => view.notebook.some((n) => n.id === id));
+  $('.memo').replaceChildren(...(view.notebook.length ? view.notebook.map((n) => {
+    const li = document.createElement('li');
+    // 話せる相手がいるときは押して選ぶ。2つまで
+    if (view.tell && n.id !== 'original') {
+      li.append(button(n.text, picked.includes(n.id), () => {
+        picked = picked.includes(n.id) ? picked.filter((x) => x !== n.id) : [...picked, n.id].slice(-2);
+        render();
+      }));
+    } else li.textContent = n.text;
+    return li;
+  }) : [Object.assign(document.createElement('li'), { textContent: 'まだ何も書いていない' })]));
+  const tell = $<HTMLButtonElement>('.tell');
+  tell.hidden = !view.tell || !view.notebook.length;
+  tell.disabled = !picked.length;
+  tell.textContent = picked.length === 2 ? '2つを合わせて話す' : picked.length ? 'この話をする' : '話を選ぶ(2つまで)';
+  tell.onclick = () => {
+    const chosen = picked;
+    picked = [];
+    closeSheets();
+    view.tell?.(chosen);
+  };
+}
+
 // 見本の切り替えと手帳。場所を取らないよう重ねて表示し、開くのはどちらか一つ。
 const sheets = [['.sample', '.panel:not(.notebook)'], ['.pocket', '.notebook']].map(([b, p]) =>
   [$<HTMLButtonElement>(b), $<HTMLElement>(p)] as const);
+function closeSheets(): void {
+  for (const [b, p] of sheets) { p.hidden = true; b.setAttribute('aria-expanded', 'false'); }
+}
 for (const [toggle, panel] of sheets) {
   toggle.addEventListener('click', () => {
     const open = panel.hidden;
@@ -130,4 +195,8 @@ for (const [toggle, panel] of sheets) {
   });
 }
 
-render();
+const story = createStory((next) => {
+  view = next;
+  if (mode === 'story') render();
+});
+story.start();

@@ -5,6 +5,7 @@ import { createPost } from './post';
 import { drawStreet } from '../art/street';
 import { buildLamp } from './lamps';
 import { createMood } from './mood';
+import { drawMap } from '../art/map';
 import { createKit } from './kit';
 import { buildRoom } from './rooms';
 import { radialGlow, toTexture, wood } from './textures';
@@ -150,9 +151,9 @@ export function createCafe(canvas: HTMLCanvasElement) {
 
   const mood = createMood(kit, scene);
 
-  function setTime(id: TimeId): void {
+  function setTime(id: TimeId, at?: number): void {
     const t = times[id];
-    const [h, m] = t.clock;
+    const [h, m] = at === undefined ? t.clock : [Math.floor(at / 60), at % 60];
     room.hour.rotation.z = -(((h % 12) + m / 60) / 12) * Math.PI * 2;
     room.minute.rotation.z = -(m / 60) * Math.PI * 2;
     outside.material.map = viewTexture(id);
@@ -172,7 +173,8 @@ export function createCafe(canvas: HTMLCanvasElement) {
     post.setMood(shadowed, blurred);
   }
 
-  function setGuest(id: GuestId, expr: Expr) {
+  function setGuest(id: GuestId, expr: Expr, visible = true) {
+    guest.visible = visible;
     const material = guest.material as THREE.MeshStandardMaterial;
     material.map = material.emissiveMap = guestTexture(id, expr);
     drink.color.set(['yuno', 'tokiwa', 'olga'].includes(id) ? 0xc4621f : 0x4a2210); // お茶の客と珈琲の客
@@ -211,5 +213,18 @@ export function createCafe(canvas: HTMLCanvasElement) {
     post.render(t);
   });
 
-  return { setTime, setGuest, setLight };
+  // 歴史が変わると掛かる地図
+  const mapCanvas = document.createElement('canvas');
+  mapCanvas.width = 96; mapCanvas.height = 72;
+  const mapTexture = toTexture(mapCanvas);
+  const wallMap = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.MeshStandardMaterial({ map: mapTexture, roughness: 0.9 }));
+  wallMap.position.set(-1.14, 2.7, -2.33);
+  wallMap.visible = false;
+  scene.add(wallMap);
+  function setMap(kind: 'stars' | 'names' | 'body' | 'none' | null): void {
+    wallMap.visible = kind !== null;
+    if (kind) { drawMap(mapCanvas, kind); mapTexture.needsUpdate = true; }
+  }
+
+  return { setTime, setGuest, setLight, setMap };
 }
