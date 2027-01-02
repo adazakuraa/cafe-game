@@ -1,4 +1,5 @@
-import { VW, VH, MILL, PRESS, MUG, CLUMPS, JARS, project, pick, moveCamera, render, tiltPose, setGuest } from './hand-scene.js';
+import { VW, VH, MILL, PRESS, MUG, CLUMPS, JARS, project, pick, moveCamera, render, tiltPose, setGuest, events } from './hand-scene.js';
+import { wake, hit, bubble, crack, bean, flow, sndState } from './sound.js';
 import { drawGuest } from './guests.js';
 
 /* ── 文章と注文。正解は bean 0浅 1中 2深 / grind 0粗 1中 2細 / temp 0熱 1中 2ぬるい / time 0短 1中 2長 ── */
@@ -31,11 +32,9 @@ const SAY = {
 };
 
 /* ── 音 ── */
-let ac, noise, T = 0;
-const wake = () => { if (!ac) try { ac = new AudioContext(); } catch { /* 音なしで続ける */ } ac?.resume?.(); };
-function tone(f, d = 0.1, type = 'sine', v = 0.07, to = f) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); }
-function hiss(d = 0.1, f = 1500, v = 0.06, q = 1) { if (!ac) return; if (!noise) { noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const a = noise.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(b).connect(g).connect(ac.destination); s.start(t, Math.random() * 0.5, d); }
-const chime = (n = 3) => [523, 659, 784, 1047].slice(0, n).forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.07), i * 75));
+let T = 0;
+const strike = hit;
+const chime = (n = 3) => [1175, 1480, 1760, 2349].slice(0, n).forEach((f, i) => hit('bell', f, 0.03, i * 0.09));
 const gate = {}; const every = (k, s) => (T - (gate[k] ?? -9) > s ? ((gate[k] = T), true) : false);
 const buzz = (n) => navigator.vibrate?.(n);
 
@@ -58,7 +57,7 @@ function start() {
 function controls() {
   $('hint').textContent = HINT[G.step]; const box = $('controls'); box.innerHTML = '';
   const add = (label, fn, on) => { const b = document.createElement('button'); b.textContent = label; if (on !== undefined) b.setAttribute('aria-pressed', on); b.onclick = () => { wake(); fn(); }; box.append(b); };
-  if (G.step === 'mill' && G.turns < 0.05) NAMES.grind.forEach((n, i) => add(n, () => { G.grind = i; tone(900 - i * 120, 0.05, 'square', 0.04); hiss(0.04, 2500, 0.08); controls(); }, G.grind === i));
+  if (G.step === 'mill' && G.turns < 0.05) NAMES.grind.forEach((n, i) => add(n, () => { G.grind = i; hit('metal', 2300 + i * 260, 0.05); controls(); }, G.grind === i));
   if (G.step === 'end') { add('もう一度', start); add('次の客', () => { oi = (oi + 1) % ORDERS.length; start(); }); }
 }
 function go(step) { G.step = step; G.time = 0; ptr = null; G.pouring = false; controls(); }
@@ -66,7 +65,7 @@ function pop(text, x, y, color = '#fff1b0', size = 11) { pops.push({ text, x, y,
 /* 一工程の出来。2=◎ 1=○ 0=△ */
 function mark(key, n, label) {
   G.marks[key] = n; pop(`${label} ${['△', '○', '◎'][n]}`, VW / 2, 62, ['#ff9c7a', '#fff1b0', '#ffe27a'][n], n === 2 ? 17 : 14);
-  if (n === 2) { chime(3); stop = 0.1; buzz(20); face('smile', 1.4); for (let i = 0; i < 16; i++) puffs.push({ x: VW / 2, y: 58, vx: Math.cos(i * 0.4) * 55, vy: Math.sin(i * 0.4) * 55, l: 0.5, c: 'spark' }); } else if (n === 1) tone(660, 0.15, 'triangle'); else { tone(200, 0.25, 'triangle', 0.07, 130); face('surprise', 1.2); }
+  if (n === 2) { chime(3); stop = 0.1; buzz(20); face('smile', 1.4); for (let i = 0; i < 16; i++) puffs.push({ x: VW / 2, y: 58, vx: Math.cos(i * 0.4) * 55, vy: Math.sin(i * 0.4) * 55, l: 0.5, c: 'spark' }); } else if (n === 1) hit('bell', 1175, 0.03); else { hit('wood', 170, 0.16); face('surprise', 1.2); }
 }
 const mudded = (x, y) => { if (every('mudpop', 0.7)) { pop('粉が舞った!', x, y, '#ff9c7a', 12); face('surprise', 1); buzz(15); } shake = 0.1; };
 
@@ -78,7 +77,7 @@ cv.addEventListener('pointerdown', (e) => {
   wake(); cv.setPointerCapture(e.pointerId); const p = pos(e); ptr = { ...p, last: null, y0: p.y };
   if (G.step === 'bean' && G.bean === null) {
     let hit = -1, bd = 34; JARS.forEach((j, i) => { const q = project(j.position.x, 32, j.position.z), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; hit = i; } });
-    if (hit >= 0) { G.bean = hit; tone(420 + hit * 90, 0.12, 'triangle'); controls(); }
+    if (hit >= 0) { G.bean = hit; strike('glass', 2100 + hit * 130, 0.05); strike('wood', 420, 0.08, 0.05); controls(); }
   }
   if (G.step === 'mill') { G.aim = millAngle(p); ptr.last = G.aim; if (G.rot === 0) G.rotT = T; }
   if (G.step === 'press') ptr.last = p.y;
@@ -92,9 +91,9 @@ function drag(p) {
     const a = millAngle(p); let d = a - ptr.last; d = Math.atan2(Math.sin(d), Math.cos(d)); ptr.last = a; G.aim = a;
     const t = Math.abs(d) / 6.283; if (G.turns < 0.05 && G.turns + t >= 0.05) { G.turns += t; controls(); } else G.turns += t;
     G.rot += t; G.crank += t; G.ground = clamp(G.turns / 6);
-    if (t > 0.004 && every('crunch', 0.055)) { hiss(0.06, [500, 800, 1200][G.grind] + Math.random() * 300, 0.16, 2); if (Math.random() < 0.3) tone(120 + Math.random() * 60, 0.04, 'square', 0.03); }
+    G.crunch = (G.crunch || 0) + t * (34 + G.grind * 12) * (1 - G.ground * 0.6); while (G.crunch > 1) { G.crunch -= 0.5 + Math.random(); crack(G.grind); }
     if (G.rot >= 1) { const dt = T - G.rotT; G.rot -= 1; G.rotT = T; const q = project(MILL.x, 100, MILL.z);
-      if (dt < 0.33) { G.hotTurns++; pop('速すぎ! 豆が焼ける', q.x, q.y - 26, '#ff9c7a', 11); face('surprise', 0.8); } else if (dt < 1.05) { G.nice++; tone(500 + G.nice * 70, 0.12, 'triangle', 0.06); pop(G.nice > 1 ? `いい調子 ×${G.nice}` : 'いい調子', q.x, q.y - 26); for (let i = 0; i < 3; i++) puffs.push({ x: q.x + Math.random() * 40 - 20, y: q.y, vx: 0, vy: -24, l: 1, c: 'aroma' }); } else pop('ゆっくり', q.x, q.y - 26, '#d9c9a4', 9); }
+      if (dt < 0.33) { G.hotTurns++; pop('速すぎ! 豆が焼ける', q.x, q.y - 26, '#ff9c7a', 11); face('surprise', 0.8); } else if (dt < 1.05) { G.nice++; hit('bell', 880 * 2 ** (G.nice / 6), 0.022); pop(G.nice > 1 ? `いい調子 ×${G.nice}` : 'いい調子', q.x, q.y - 26); for (let i = 0; i < 3; i++) puffs.push({ x: q.x + Math.random() * 40 - 20, y: q.y, vx: 0, vy: -24, l: 1, c: 'aroma' }); } else pop('ゆっくり', q.x, q.y - 26, '#d9c9a4', 9); }
     if (G.ground >= 1) { mark('mill', G.nice >= 4 && !G.hotTurns ? 2 : G.nice >= 2 ? 1 : 0, '挽き'); G.time = 0; }
   }
   if (G.step === 'pour') { const [dx, dz, d] = potPoint(p); G.px = PRESS.x + dx; G.pz = PRESS.z + dz; if (!G.pouring && d < 46 && G.time > 0.5 && !G.done) { G.pouring = true; if (G.tempAt === null) { G.tempAt = 2 - third(G.temp); } } }
@@ -106,27 +105,27 @@ const limit = () => 0.85 - G.plunge * 0.4 - G.grind * 0.07;
 /* ── 進行 ── */
 function update(dt) {
   G.time += dt; if (faceTimer > 0 && (faceTimer -= dt) <= 0) face('normal');
-  if (G.step === 'bean' && G.bean !== null) { G.beanT += dt * 0.95; if (every('fall', 0.05) && G.beanT < 0.95) hiss(0.04, 2400 + Math.random() * 1200, 0.07, 4); if (G.beanT >= 1) { G.beanT = 1; go('mill'); } }
+  if (G.step === 'bean' && G.bean !== null) { G.beanT += dt * 0.95; if (G.beanT > 0.25 && G.beanT < 0.97) for (let n = 0; n < 2; n++) if (Math.random() < dt * 42) { bean(0.5); if (Math.random() < 0.25) hit('metal', 1500 + Math.random() * 900, 0.012); } if (G.beanT >= 1) { G.beanT = 1; go('mill'); } }
   if (G.step === 'mill') { let d = G.aim - G.angle; d = Math.atan2(Math.sin(d), Math.cos(d)); G.angle += d * 0.6; if (G.ground >= 1 && G.time > 1.1) go('pour'); }
   if (G.step === 'pour') {
     if (G.time > 0.9 && G.tempAt === null) G.temp = Math.max(0, G.temp - dt * 0.13);
-    if (G.pouring) { G.idle = 0; G.water += dt * 0.3; if (every('pour', 0.07)) hiss(0.1, 900 + G.water * 1600, 0.08); for (const c of CLUMPS) { const q = Math.hypot(PRESS.x + c.x - G.px, PRESS.z + c.z - G.pz); if (q < 14) c.wet = Math.min(1, c.wet + dt * 3.2); } if (every('pst', 0.12)) steam(PRESS.x, 80, PRESS.z); if (G.water > 1.25) G.pouring = false; }
-    else if (G.water > 0) { G.idle += dt; if (!G.done && G.water >= 0.8 && G.idle > 0.6) { G.done = true; const wet = CLUMPS.filter((c) => c.wet > 0.5).length / CLUMPS.length, e = Math.abs(G.water - 1); G.wet = wet; mark('pour', e < 0.07 && wet > 0.85 ? 2 : e < 0.16 && wet > 0.6 ? 1 : 0, wet < 0.6 ? 'ぬれ残り' : G.water > 1.16 ? '入れすぎ' : '注ぎ'); G.idle = 0; } if (G.done && G.idle > 0.9) { G.done = false; for (const c of CLUMPS) c.wet = Math.max(c.wet, 0.7); go('press'); } }
+    if (G.pouring) { G.idle = 0; G.water += dt * 0.3; for (const c of CLUMPS) { const q = Math.hypot(PRESS.x + c.x - G.px, PRESS.z + c.z - G.pz); if (q < 14) c.wet = Math.min(1, c.wet + dt * 3.2); } if (every('pst', 0.12)) steam(PRESS.x, 80, PRESS.z); if (G.water > 1.25) G.pouring = false; }
+    else if (G.water > 0) { G.idle += dt; if (!G.done && G.water >= 0.8 && G.idle > 0.6) { G.done = true; const wet = CLUMPS.filter((c) => c.wet > 0.5).length / CLUMPS.length, e = Math.abs(G.water - 1); G.wet = wet; mark('pour', e < 0.07 && wet > 0.85 ? 2 : e < 0.16 && wet > 0.6 ? 1 : 0, wet < 0.6 ? 'ぬれ残り' : G.water > 1.16 ? '入れすぎ' : '注ぎ'); G.idle = 0; } if (G.done && G.idle > 0.9) { G.done = false; for (const c of CLUMPS) c.wet = Math.max(c.wet, 0.7); hit('metal', 620, 0.06); hit('wood', 190, 0.12); go('press'); } }
     else if (every('kst', 0.1 + (1 - G.temp) * 0.3)) steam(2, 50, -62);
   }
   if (G.step === 'press') {
-    if (G.lid < 1) { G.lid = Math.min(1, G.lid + dt * 2.2); if (G.lid >= 1) { G.steep = 0; tone(900, 0.06, 'triangle', 0.08); hiss(0.05, 3000, 0.1); } }
-    if (G.lid >= 1 && G.timeAt === null) { G.steep = Math.min(1, G.steep + dt * 0.11); if (every('sand', 0.25)) hiss(0.05, 4200, 0.015); if (every('sst', 0.3)) steam(PRESS.x, 100, PRESS.z); }
+    if (G.lid < 1) { G.lid = Math.min(1, G.lid + dt * 2.2); if (G.lid >= 1) { G.steep = 0; hit('metal', 1250, 0.07); hit('glass', 2450, 0.04, 0.015); } }
+    if (G.lid >= 1 && G.timeAt === null) { G.steep = Math.min(1, G.steep + dt * 0.11); if (every('sst', 0.3)) steam(PRESS.x, 100, PRESS.z); }
     G.v += (G.moved / dt - G.v) * Math.min(1, dt * 9); G.moved = 0;
-    if (G.v > limit() && G.plunge < 1) { G.over += dt; G.mud += dt * 1.1; mudded(VW / 2, 120); } else if (G.v > 0.03 && every('pl', 0.1)) hiss(0.13, 260 + G.plunge * 200, 0.07);
-    if (G.plunge >= 1 && !G.done) { G.done = true; G.time = 0; tone(150, 0.12, 'square', 0.06, 90); mark('press', G.over < 0.08 ? 2 : G.over < 0.45 ? 1 : 0, '押し'); } if (G.done && G.time > 1) { G.done = false; G.pot = 6 + G.water * (PRESS.line - 6); go('serve'); }
+    if (G.v > limit() && G.plunge < 1) { G.over += dt; G.mud += dt * 1.1; mudded(VW / 2, 120); }
+    if (G.plunge >= 1 && !G.done) { G.done = true; G.time = 0; hit('wood', 130, 0.2); hit('glass', 1900, 0.03, 0.01); mark('press', G.over < 0.08 ? 2 : G.over < 0.45 ? 1 : 0, '押し'); } if (G.done && G.time > 1) { G.done = false; G.pot = 6 + G.water * (PRESS.line - 6); go('serve'); }
   }
   /* 注ぐのは見せるだけ。流れが弱ければ少しずつ傾ける */
   if (G.step === 'serve') {
     if (!G.done) G.tiltT = G.tilt < 0.6 ? 0.66 : Math.min(1.45, G.tiltT + (G.flow < 0.85 ? dt * 0.55 : 0));
     G.tilt += (G.tiltT - G.tilt) * Math.min(1, dt * 7); G.flow = G.tilt > 0.5 ? clamp(tiltPose(G.tilt, G.pot).over / 7) : 0;
-    if (G.done) { G.idle += dt; if (G.idle > 0.7) finish(); }
-    if (G.flow > 0.02) { G.mug += G.flow * dt * 0.55; G.pot -= G.flow * dt * 16; if (every('sv', 0.06)) { tone(260 + G.mug * 620, 0.08, 'sine', 0.03 + G.flow * 0.04); hiss(0.07, 1200, 0.04); } if (every('svs', 0.15)) steam(MUG.x, 56, MUG.z); }
+    if (G.done) { G.idle += dt; if (G.idle > 0.7) { hit('china', 1350, 0.09); hit('wood', 210, 0.14); finish(); } }
+    if (G.flow > 0.02) { G.mug += G.flow * dt * 0.55; G.pot -= G.flow * dt * 16; if (every('svs', 0.15)) steam(MUG.x, 56, MUG.z); }
     if (!G.done && G.mug >= 0.76) { G.done = true; G.tiltT = 0; G.idle = 0; }
   }
   if (G.step === 'end' && every('est', 0.25)) steam(MUG.x, 56, MUG.z);
@@ -169,7 +168,9 @@ function overlay() {
 let prev = performance.now();
 function frame(now) {
   let dt = Math.min(0.05, (now - prev) / 1000); prev = now; if (stop > 0) { stop -= dt; dt = 0.0001; } T += dt;
-  update(dt); moveCamera(G.step, dt); render(G, dt, T);
+  update(dt); const turned = G.seen || 0; G.seen = G.turns; G.ms = (G.ms || 0) + ((G.turns - turned) / Math.max(dt, 0.004) / 1.6 - (G.ms || 0)) * Math.min(1, dt * 12);
+  flow({ hot: G.pouring ? 1 : 0, potFill: G.water, cup: G.step === 'serve' ? G.flow : 0, cupFill: G.mug, boil: G.step === 'mill' ? 0.5 : G.step === 'pour' && !G.pouring ? G.temp : 0, mill: G.step === 'mill' ? G.ms : 0, grind: G.grind, press: G.step === 'press' && G.plunge > 0 && G.plunge < 1 ? G.v : 0, sand: G.step === 'press' && G.lid >= 1 && G.timeAt === null ? 1 : 0 }, dt);
+  moveCamera(G.step, dt); render(G, dt, T);
   g.setTransform(4, 0, 0, 4, 0, 0); g.clearRect(0, 0, VW, VH); if (shake > 0) { shake -= dt; g.translate(Math.random() * 3 - 1.5, Math.random() * 3 - 1.5); } $('gl').style.transform = shake > 0 ? `translate(${Math.random() * 5 - 2.5}px,${Math.random() * 5 - 2.5}px)` : '';
   puffs = puffs.filter((p) => (p.l -= dt) > 0);
   for (const p of puffs) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.c === 'aroma') txt('✦', p.x, p.y, '#ffd76a', 8); else if (p.c === 'spark') { g.fillStyle = '#ffe27a'; g.fillRect(p.x, p.y, 2, 2); } else { const r = 12 - p.l * 4, q = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); q.addColorStop(0, `rgba(255,250,240,${Math.min(0.2, p.l * 0.2)})`); q.addColorStop(1, 'rgba(255,250,240,0)'); g.fillStyle = q; g.fillRect(p.x - r, p.y - r, r * 2, r * 2); } }
@@ -177,5 +178,6 @@ function frame(now) {
   pops = pops.filter((p) => (p.l -= dt * 0.9) > 0); for (const p of pops) { g.globalAlpha = Math.min(1, p.l * 2.5); txt(p.text, p.x, p.y - (1 - p.l) * 12, p.color, p.size * (1 + Math.max(0, p.l - 0.88) * 3)); g.globalAlpha = 1; }
   requestAnimationFrame(frame);
 }
-window.dev = { get G() { return G; }, get T() { return T; }, order, limit, project, MILL, PRESS, MUG, set oi(v) { oi = v; }, start };
+events.drip = () => bubble(900 + Math.random() * 700, 0.06);
+window.dev = { sndState, get G() { return G; }, get T() { return T; }, order, limit, project, MILL, PRESS, MUG, set oi(v) { oi = v; }, start };
 start(); requestAnimationFrame((t) => { prev = t; frame(t); });

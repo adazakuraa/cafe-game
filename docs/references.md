@@ -9,3 +9,7 @@
 | Anthropic の frontend-design スキル | 環境に入っている公式プラグイン | 全文 | 題材に根ざした配色と書体。装飾を絞る |
 
 ドリンクづくりの試作(`prototypes/brew/`)では、同じ sakurai-skill の references の effects と gameplay も読み、成功の一拍の停止と火花、失敗の軽い揺れ、すぐやり直せることを取り入れた。
+
+## 音
+
+- 湯を注ぐ音と沸く音: Wikimedia Commons「[Boiling water being poured into a mug for tea.ogg](https://commons.wikimedia.org/wiki/File:Boiling_water_being_poured_into_a_mug_for_tea.ogg)」(cori、パブリックドメイン)。一部を切り出し、大きさをそろえて `prototypes/brew/sounds.js` に入れた。ミルやガラスなど他の音は計算で作っている
