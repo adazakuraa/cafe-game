@@ -2,8 +2,8 @@ import './style.css';
 import { wrap } from './wrap';
 import type { GuestId } from './art/figures';
 import { createCafe } from './scene/cafe';
-import { createStory, type View } from './story';
-import { coming, going, opening, waitingFor } from './data/story';
+import { createStory, type Memo, type View } from './story';
+import { coming, going, opening, ui, waitingFor } from './data/story';
 import { play } from './sound';
 import { createCurtain, createTitle } from './title';
 import { brew } from './brew';
@@ -20,7 +20,7 @@ app.innerHTML = `
     <div class="plate" aria-hidden="true" hidden><span></span><span></span></div>
   </div>
   <div class="panel notebook" hidden>
-    <ul class="memo"></ul>
+    <div class="memo"></div>
     <button type="button" class="tell" hidden></button>
     <button type="button" class="home">タイトルへ</button>
   </div>
@@ -208,24 +208,32 @@ function renderStory(): void {
   $('.line').textContent = wrap(view.line);
   $<HTMLElement>('.box').hidden = !view.line;
   if (view.small) $('.line').append(Object.assign(document.createElement('small'), { textContent: view.small }));
-  $('.choices').replaceChildren(...view.choices.map(([label, run]) => button(label, null, () => { picked = []; run(); })));
-  $('.choices').classList.toggle('many', view.choices.length > 2);
+  const choices = view.choices.map(([label, run]) => button(label, null, () => { picked = []; run(); }));
+  if (view.tell && view.notebook.some((n) => n.kind !== 'people')) choices.unshift(button(ui.notebook, null, () => pocket.click()));
+  $('.choices').replaceChildren(...choices);
+  $('.choices').classList.toggle('many', choices.length > 2);
 
   const { notebook } = view;
   picked = picked.filter((id) => notebook.some((n) => n.id === id));
-  $('.memo').replaceChildren(...(view.notebook.length ? view.notebook.map((n) => {
-    const li = document.createElement('li');
-    // 話せる相手がいるときは押して選ぶ。2つまで
-    if (view!.tell && n.id !== 'original') {
-      li.append(button(n.text, picked.includes(n.id), () => {
-        picked = picked.includes(n.id) ? picked.filter((x) => x !== n.id) : [...picked, n.id].slice(-2);
-        renderStory();
-      }));
-    } else li.textContent = n.text;
-    return li;
-  }) : [Object.assign(document.createElement('li'), { textContent: 'まだ何も書いていない' })]));
+  const groups = (Object.keys(ui.groups) as Memo['kind'][]).map((kind) => [kind, notebook.filter((n) => n.kind === kind).reverse()] as const).filter(([, list]) => list.length);
+  $('.memo').replaceChildren(...(groups.length ? groups.flatMap(([kind, list]) => {
+    const ul = document.createElement('ul');
+    ul.append(...list.map((n) => {
+      const li = document.createElement('li');
+      // 話せる相手がいるときは押して選ぶ。2つまで
+      if (view!.tell && kind !== 'people' && n.id !== 'original') {
+        li.append(button(n.text, picked.includes(n.id), () => {
+          picked = picked.includes(n.id) ? picked.filter((x) => x !== n.id) : [...picked, n.id].slice(-2);
+          renderStory();
+        }));
+      } else li.textContent = n.text;
+      if (n.more) li.append(Object.assign(document.createElement('small'), { textContent: n.more }));
+      return li;
+    }));
+    return [Object.assign(document.createElement('h2'), { textContent: ui.groups[kind] }), ul];
+  }) : [Object.assign(document.createElement('p'), { textContent: 'まだ何も書いていない' })]));
   const tell = $<HTMLButtonElement>('.tell');
-  tell.hidden = !view.tell || !view.notebook.length;
+  tell.hidden = !view.tell || !notebook.some((n) => n.kind !== 'people');
   tell.disabled = !picked.length;
   tell.textContent = picked.length === 2 ? '2つを合わせて話す' : picked.length ? 'この話をする' : '話を選ぶ(2つまで)';
   tell.onclick = () => {

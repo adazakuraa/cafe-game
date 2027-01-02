@@ -34,7 +34,12 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
   .choices button { min-height: 44px; font-size: 14px; }
 }
 
-.memo { margin: 0; padding: 4px 6px 4px 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.6; }
+.memo { font-size: 13px; line-height: 1.6; }
+.memo h2 { margin: 10px 0 4px; font-size: 13px; font-weight: normal; color: #f0c46a; }
+.memo h2:first-child { margin-top: 0; }
+.memo p { margin: 0; }
+.memo ul { margin: 0; padding: 0 4px 0 18px; display: flex; flex-direction: column; gap: 8px; }
+.memo small { display: block; margin-top: 3px; font-size: 13px; color: #d9c8a4; }
 .line small { display: block; margin-top: 4px; font: 13px var(--font); color: #7a5a30; }
 .choices.many { gap: 6px; }
 .choices.many button { min-height: 40px; padding: 4px 16px; font-size: 14px; }
@@ -43,7 +48,7 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
 .box[hidden], .status[hidden], .name[hidden], .tell[hidden] { display: none; }
 .memo button { width: 100%; text-align: left; font-size: 13px; line-height: 1.5; padding: 6px 8px; border: 1.5px solid #8a6a3f; border-radius: 4px; background: #4a2d20; color: var(--paper); }
 .memo button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
-.tell { position: sticky; bottom: 0; flex: none; min-height: 44px; border: 1.5px solid var(--brass); border-radius: 22px; background: var(--brass); color: var(--ink); }
+.tell { position: sticky; bottom: 0; box-shadow: 0 0 0 11px #2c1e18; flex: none; min-height: 44px; border: 1.5px solid var(--brass); border-radius: 22px; background: var(--brass); color: var(--ink); }
 .home { flex: none; min-height: 40px; border: 0; background: none; color: var(--paper); text-decoration: underline; font-size: 13px; }
 .tell:disabled { background: #4a2d20; color: var(--paper); }
 .memo li:has(button) { list-style: none; margin-left: -14px; }

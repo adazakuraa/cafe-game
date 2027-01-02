@@ -1,5 +1,5 @@
-// 物語の試作(3日間)の文章。過去の客「イナミ」(伊能忠敬がモデル)と、その影響。
-import type { Say } from './scripts';
+// 一日の流れ、客の来方、過去の客「イナミ」(伊能忠敬がモデル)とその影響の文章。
+import type { Say } from './talks';
 
 export type Outcome = 'stars' | 'names' | 'body' | 'none';
 
@@ -8,12 +8,17 @@ export const CLOSE = 19 * 60;
 
 /** 一日に来る客の上限。地図の人も1人に数える */
 export const PER_DAY = 3;
-/** 日ごとの客の順番。地図の人が来る日は2人まで。時間か人数が足りなければ、後ろの客は来ない。 */
-export const days: string[][] = [
-  ['shiori', 'tokiwa'],
-  ['hal', 'riku', 'aria'],
-  ['noboru', 'hal'],
-];
+/** 客の来方。ふだんは常連の中からくじ引き。話の都合で決めることだけをここに書く */
+export const visits = {
+  /** はじめからの常連。悩みを話すまで仲良くなった人が出るたび、新しい客が1人加わる */
+  start: ['theo', 'tokiwa', 'shiori', 'hal', 'riku', 'aria', 'yuno', 'noboru'],
+  /** いちばん最初の客 */
+  first: 'theo',
+  /** 手帳の話をできるのは、この回数来た客から(初対面では持ちかけない) */
+  friend: 2,
+  /** 地図の人: 渡せる話が手元にそろい、この日数がたってから。次に来るまでの日数と、仕上げて戻るまでの日数 */
+  inami: { from: 3, gap: 2, back: 3 },
+};
 
 /** 一日の始まり。灯りをつけてカーテンを開け、店を開けると、客が来る。 */
 export const opening = {
@@ -25,7 +30,7 @@ export const opening = {
 /** 一日の終わり。閉店すると札を戻し、暗転して次の朝になる。 */
 export const closing = {
   button: '閉店する',
-  last: '閉店。試作はここまでです。',
+  last: '閉店。いま書いてある話は、ここまでです。',
   wake: '画面にふれると朝になる',
   restart: 'はじめから遊び直す',
 };
@@ -34,7 +39,12 @@ export const waitingFor = '……';
 export const coming = 'ドアベルが鳴った。';
 export const going = '足音が、扉の向こうへ遠ざかっていく。';
 
-/** 注文を受けて淹れる客との間で使う文 */
+/** 手帳を開く、話を続ける、手帳に書いたことの知らせ */
+export const ui = {
+  more: '▼', bill: 'お会計', notebook: '手帳の話をする', wrote: '手帳に書いた', idea: '手帳に「{t}」を書いた', worry: '手帳に困りごとを書いた',
+  groups: { worry: '困りごと', talk: '聞いた話', idea: '見つけた考え方', people: '知り合い' },
+};
+/** 注文を受けて淹れる間に使う文 */
 export const order = { ask: '注文をうかがう', make: '淹れる', plain: 'どうも。' };
 
 export const inami = { name: 'イナミ', color: '#5a4a2a', ask: '一杯、いただけますかな。' };
@@ -58,6 +68,11 @@ export const waiting: Say = ['n', '何か、旅の足しになりそうな話は
 export const again: Say = ['s', 'また来ましたぞ。草鞋は揃えたんだが、腹のほうがまだでしてな。'];
 export const leaveUnasked: Say = ['n', 'いや、急ぎません。また寄ります。この苦いのも、慣れると悪くない。'];
 export const lastLeave: Say = ['s', 'ごちそうさま。あとは歩きながら考えます。'];
+/** 話をせずに見送る、話が決まって見送る、地図を掛ける */
+export const later = 'また今度、聞かせてください', seeOff = '道中お気をつけて', sendOff = '見送る', hang = '壁に地図を掛ける';
+export const decided: Say = ['s', '……腹が決まりました。行ってまいります。'];
+export const farewell: Say = ['s', 'では、達者で。'];
+export const wroteOriginal = '手帳に「もとの歴史」を書き足した';
 export const unmoved: Say = ['n', 'ほう。それは面白い。……面白いが、旅の支度には結びつきませんな。'];
 
 /** 渡した話と、その返事。1つの話、または2つの組み合わせ。 */
@@ -88,7 +103,7 @@ export const keys: { notes: string[]; outcome: Outcome; merged?: string; replies
 /** 数日後。地図を見せに来る。 */
 export const report: Record<Outcome, Say[]> = {
   stars: [
-    ['s', 'ご無沙汰しました。……こちらでは、三日しか経っておらんのですか。'],
+    ['s', 'ご無沙汰しました。……こちらでは、ほんの幾日かしか経っておらんのですか。'],
     ['n', '星と合わせた線は、まず狂いません。一枚置いていきます。壁の隅にでも。'],
     ['s', '仕上げは弟子に任せます。数が合っておれば、誰が引いても同じ線になる。'],
   ],
@@ -124,21 +139,6 @@ export const after: Record<'noboru' | 'hal', Record<Outcome, Say>> = {
     body: ['s', '若いころ、あの地図の道を歩いた。喋りながら行くと、ちょうど日暮れに着くんだ。'],
     none: ['n', '古い地図に、あの山は形だけ描いてある。名前は書いとらん。'],
   },
-};
-
-/** 関係のない話をしたときの返事(客ごと) */
-export const shrug: Record<string, string> = {
-  theo: 'へえー。……すみません、いま鉢の土が気になって。',
-  tokiwa: 'ふむ。それには長い前置きがあるんだが、またにしよう。',
-  shiori: 'あ、それ帳面に書いとく。どこで使うかは分かんないけど。',
-  yuno: 'そう。豆が出てこないお話は、安心して聞けるわ。',
-  aria: 'ふうん。……歌にはならないかな、それ。',
-  hal: 'ほう。そうかい。',
-  riku: 'へえ。すいません、座ってると頭に入んなくて。',
-  kai: '承りました。優先度、低で。',
-  mina: 'あら、そうなの。卵の特売の話かと思った。',
-  yoshio: 'はあ。そうなんですね。',
-  noboru: '面白いですねえ。次の案内で使えるかな。いや、使えないな。',
 };
 
 /** 一日の終わりに手帳の後ろで見つける、自分の字 */

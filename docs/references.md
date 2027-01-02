@@ -25,7 +25,14 @@
 | [iKora128/stop-ai-slop-jp](https://github.com/iKora128/stop-ai-slop-jp)(MIT、Daichi Nagashima) | Claude 用の文章スキル | SKILL.md、references の phrases / structures / examples |
 | [makotofalcon/humanizer-ja](https://github.com/makotofalcon/humanizer-ja)(ライセンス表記は SKILL.md になし) | 同上 | SKILL.md |
 
+| [bainiaolshoutlook-cpu/japanese-novel-shiratori](https://github.com/bainiaolshoutlook-cpu/japanese-novel-shiratori)(MIT) | 小説用の Claude スキル。公開者の素性は不明 | SKILL.md の見出しと、会話・台詞にふれた行だけ。その範囲に、文章と無関係な指示は見つからなかった |
+
 ### セリフに当てはめた決まり
+
+- 直前の相手の言葉を拾って返す。店員の返事も、客の言葉に対する返事にする
+- 会話は情報の受け渡しにしない。言いさし、すれ違い、脱線を残す
+- 名前を隠しても誰の言葉か分かるようにする
+- 相手が知っていることを説明させない。大事な所では黙らせる
 
 - 「AではなくB」、きれいにまとめる結び、格言めいた言い切りを避ける
 - 三つ並べをしない。文の長さと語尾をそろえない
