@@ -1,19 +1,26 @@
 // 立体の店内。カウンターの前面が z=0、奥の壁が z=-2.4。単位はおよそメートル。
 import * as THREE from 'three';
-import { drawCat, drawGuest, type Expr, type GuestId } from '../art/figures';
+import { drawGuest, type Expr, type GuestId } from '../art/figures';
 import { createPost } from './post';
-import { clockFace, radialGlow, stainedGlass, toTexture, wallpaper, wood } from './textures';
+import { drawStreet } from '../art/street';
+import { buildLamp } from './lamps';
+import { createMood } from './mood';
+import { drawMap } from '../art/map';
+import { createKit } from './kit';
+import { buildRoom } from './rooms';
+import { radialGlow, toTexture, wood } from './textures';
 
-export type TimeId = 'morning' | 'evening' | 'night';
+export type TimeId = 'morning' | 'evening' | 'night' | 'rain';
 
-export const times: Record<TimeId, {
-  label: string; skyTop: number; skyLow: number; town: number; sun: number; sunPower: number;
-  ambient: number; ambientPower: number; lamp: number; windows: number; rain: boolean;
-}> = {
-  morning: { label: '朝', skyTop: 0x86b6c4, skyLow: 0xf3dfb4, town: 0x6f8a8a, sun: 0xfff0d0, sunPower: 2.6, ambient: 0xcfe0e0, ambientPower: 1.35, lamp: 2, windows: 0, rain: false },
-  evening: { label: '夕方', skyTop: 0x8a4a72, skyLow: 0xf2a45c, town: 0x4a2f48, sun: 0xff9a55, sunPower: 2.8, ambient: 0xc89aa0, ambientPower: 0.85, lamp: 5, windows: 1, rain: false },
-  night: { label: '雨の夜', skyTop: 0x101833, skyLow: 0x2c4065, town: 0x0d1224, sun: 0x7c93d6, sunPower: 1.1, ambient: 0x5a6aa0, ambientPower: 0.65, lamp: 7, windows: 1, rain: true },
+/** 時間帯で変わるのは時計と窓の外だけ。店の明かりはいつも同じ。 */
+export const times: Record<TimeId, { label: string; clock: [number, number]; rain: boolean }> = {
+  morning: { label: '朝', clock: [8, 0], rain: false },
+  evening: { label: '夕方', clock: [17, 30], rain: false },
+  night: { label: '月夜', clock: [21, 10], rain: false },
+  rain: { label: '雨の夜', clock: [21, 10], rain: true },
 };
+
+const LIGHT = { warm: 0xffc08a, sunPower: 1.7, ambient: 0xd4bcb0, ambientPower: 1.1, lamp: 5 };
 
 const PX = 0.0128; // ドット1つの大きさ
 
@@ -28,129 +35,80 @@ export function createCafe(canvas: HTMLCanvasElement) {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
   const post = createPost(renderer, scene, camera);
 
-  const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
-  const textured = (map: THREE.Texture, roughness = 0.75) => new THREE.MeshStandardMaterial({ map, roughness });
-  function add<T extends THREE.Object3D>(object: T, x: number, y: number, z: number, parent: THREE.Object3D = scene): T {
-    object.position.set(x, y, z);
-    object.traverse((o) => { if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent) { o.castShadow = true; o.receiveShadow = true; } });
-    parent.add(object);
-    return object;
-  }
-  const box = (w: number, h: number, d: number, m: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  const cylinder = (rt: number, rb: number, h: number, m: THREE.Material) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 20), m);
-
-  const darkWood = textured(wood([104, 60, 38]));
-  const topWood = textured(wood([168, 106, 62], 2, 4, 1), 0.35);
-  const brass = mat(0xc9994a, { metalness: 0.75, roughness: 0.32 });
-  const porcelain = mat(0xf1e7d0, { roughness: 0.3 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0xcfe6df, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0 });
+  const kit = createKit(scene);
+  const { mat, textured, add, box, cylinder, darkWood, topWood, brass, porcelain, glass } = kit;
 
   // 床
   add(new THREE.Mesh(new THREE.PlaneGeometry(12, 10), textured(wood([92, 58, 40], 8, 5, 5))), 0, 0, 0).rotation.x = -Math.PI / 2;
 
-  // アーチ窓のある奥の壁
-  const arch = (r: number, bottom: number, spring: number) => {
-    const p = new THREE.Path();
-    p.moveTo(-r, bottom); p.lineTo(-r, spring); p.absarc(0, spring, r, Math.PI, 0, true); p.lineTo(r, bottom); p.lineTo(-r, bottom);
-    return p;
-  };
-  const wallShape = new THREE.Shape([new THREE.Vector2(-4, 0), new THREE.Vector2(4, 0), new THREE.Vector2(4, 5), new THREE.Vector2(-4, 5)]);
-  wallShape.holes.push(arch(0.98, 1.18, 2.08));
-  const paper = wallpaper();
-  paper.repeat.set(2.2, 2.2);
-  add(new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 32), textured(paper, 0.95)), 0, 0, -2.4);
-  const frameShape = new THREE.Shape(arch(1.08, 1.08, 2.08).getPoints(32));
-  frameShape.holes.push(arch(0.96, 1.2, 2.08));
-  add(new THREE.Mesh(new THREE.ExtrudeGeometry(frameShape, { depth: 0.14, bevelEnabled: false, curveSegments: 32 }), darkWood), 0, 0, -2.44);
-  for (const x of [-0.48, 0, 0.48]) add(box(0.04, 0.9, 0.05, darkWood), x, 1.62, -2.36);
-  add(box(1.94, 0.06, 0.07, darkWood), 0, 2.08, -2.35);
-  add(box(2.35, 0.09, 0.3, topWood), 0, 1.14, -2.28);
-  const glassTop = new THREE.Mesh(new THREE.CircleGeometry(0.96, 32, 0, Math.PI),
-    new THREE.MeshBasicMaterial({ map: stainedGlass(), transparent: true, opacity: 0.85 }));
-  // 半円の切り抜きに模様の上半分を合わせる
-  const uv = glassTop.geometry.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) - 0.5) * 2);
-  add(glassTop, 0, 2.08, -2.39);
-  add(box(8, 0.1, 0.06, brass), 0, 1.02, -2.36);
-  add(box(8, 1.0, 0.04, textured(wood([96, 56, 36], 4, 10, 1))), 0, 0.5, -2.38);
+  const room = buildRoom(kit);
+  scene.add(room.group);
 
-  // 窓の外(奥に行くほど遠い町)
-  const skyMaterial = new THREE.ShaderMaterial({
-    uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top, low; varying vec2 vUv; void main(){ gl_FragColor=vec4(mix(low, top, smoothstep(0.35,0.75,vUv.y)),1.0); }',
-  });
-  add(new THREE.Mesh(new THREE.PlaneGeometry(14, 8), skyMaterial), 0, 2, -8);
-  const townMaterials = [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()];
-  const lights = new THREE.MeshBasicMaterial({ color: 0xffd488, transparent: true });
-  const roof = new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 0.35)]);
-  const houses: [number, number, number, number][] = [
-    [-2.1, 1.5, -6.4, 1], [-1.2, 2.1, -6.6, 1], [-0.2, 1.7, -6.2, 1], [0.8, 2.3, -6.8, 1], [1.8, 1.6, -6.3, 1],
-    [-1.4, 1.2, -4.4, 0], [-0.5, 1.45, -4.6, 0], [0.5, 1.1, -4.2, 0], [1.35, 1.5, -4.5, 0],
-  ];
-  houses.forEach(([x, h, z, layer], i) => {
-    const m = townMaterials[layer];
-    const house = new THREE.Mesh(new THREE.PlaneGeometry(0.75, h), m);
-    house.position.set(x, h / 2, z); scene.add(house);
-    const r = new THREE.Mesh(new THREE.ShapeGeometry(roof), m);
-    r.position.set(x, h - 0.01, z + 0.01); r.scale.set(0.95, i % 3 === 0 ? 1.6 : 0.8, 1); scene.add(r);
-    for (let n = 0; n < 5; n++) {
-      if ((i * 7 + n * 3) % 4 === 0) continue;
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.11), lights);
-      w.position.set(x - 0.2 + (n % 3) * 0.2, h - 0.25 - Math.floor(n / 3) * 0.26, z + 0.02); scene.add(w);
-    }
-  });
+  // 窓の外: すりガラス越しの向かいの建物。壁のすぐ裏の1枚なので、動いて見えない。
+  const outside = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: 0xe0e0e0, toneMapped: false }));
+  const k = 6.15 / 6.05; // カメラから壁までを1とした遠さ
+  outside.scale.set(k, k, 1);
+  outside.position.set(0, 2.16 + (1.9 - 2.16) * k, 3.65 - 6.15);
+  scene.add(outside);
+  /** すりガラスのぼけ。一度大きく縮めてから引き伸ばす(どのブラウザでも同じになる) */
+  const frosted = (source: HTMLCanvasElement) => {
+    const scaled = (from: HTMLCanvasElement, size: number) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const g = canvas.getContext('2d')!;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(from, 0, 0, size, size);
+      return canvas;
+    };
+    const map = toTexture(scaled(scaled(source, 18), 36));
+    map.magFilter = map.minFilter = THREE.LinearFilter;
+    return map;
+  };
+  const views = new Map<TimeId, THREE.Texture>();
+  const viewTexture = (id: TimeId) => {
+    if (!views.has(id)) views.set(id, frosted(drawStreet(id)));
+    return views.get(id)!;
+  };
   const rainGeometry = new THREE.BufferGeometry();
   const drops: number[] = [];
-  for (let i = 0; i < 260; i++) {
-    const x = ((i * 97) % 300) / 100 - 1.5, y = ((i * 53) % 260) / 100, z = -2.6 - ((i * 31) % 100) / 100;
+  for (let i = 0; i < 620; i++) {
+    const x = ((i * 97) % 700) / 100 - 3.5, y = ((i * 53) % 260) / 100, z = -2.6 - ((i * 31) % 100) / 100;
     drops.push(x, y + 0.8, z, x - 0.025, y + 0.68, z);
   }
   rainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(drops, 3));
-  const rain = new THREE.LineSegments(rainGeometry, new THREE.LineBasicMaterial({ color: 0xa9c6ee, transparent: true, opacity: 0.5 }));
+  const rain = new THREE.LineSegments(rainGeometry, new THREE.LineBasicMaterial({ color: 0xa9c6ee, transparent: true, opacity: 0.25 }));
   scene.add(rain);
 
-  // 棚と瓶と本
-  for (const side of [-1, 1]) {
-    for (const y of [1.55, 2.15]) add(box(0.75, 0.05, 0.26, darkWood), side * 1.6, y, -2.26);
-    for (let i = 0; i < 4; i++) {
-      const x = side * (1.34 + i * 0.16);
-      add(cylinder(0.06, 0.06, 0.2, glass), x, 1.68, -2.25);
-      add(cylinder(0.05, 0.05, 0.07 + (i % 3) * 0.04, mat(0x5a2f1c)), x, 1.62 + (i % 3) * 0.02, -2.25);
-      if (side < 0) add(cylinder(0.055, 0.04, 0.09, porcelain), x, 2.22, -2.25);
-      else add(box(0.08, 0.26 + (i % 2) * 0.05, 0.16, mat([0x9c3b32, 0xc39447, 0x4e7078, 0x566b37][i])), x, 2.31 + (i % 2) * 0.025, -2.25);
-    }
-  }
-  // 柱時計
-  add(box(0.34, 0.72, 0.1, darkWood), -1.22, 2.62, -2.34);
-  add(new THREE.Mesh(new THREE.CircleGeometry(0.13, 24), new THREE.MeshStandardMaterial({ map: clockFace() })), -1.22, 2.79, -2.28);
-  const pendulum = add(new THREE.Group(), -1.22, 2.62, -2.27);
-  add(box(0.012, 0.24, 0.01, brass), 0, -0.12, 0, pendulum);
-  add(new THREE.Mesh(new THREE.CircleGeometry(0.045, 16), brass), 0, -0.25, 0.01, pendulum);
+  // カウンターは一枚。置くのは出した一杯とサイフォンだけで、ほかの道具は淹れる場面で出す(docs/design-cafe.md)。
+  // 画面は甲板の手前の縁で終わる(下の framing)。
+  const TOP = 1.03;
+  add(box(4.7, 0.06, 0.74, topWood), 0, TOP - 0.03, -0.27);
+  add(box(4.7, 0.018, 0.018, brass), 0, TOP - 0.05, 0.108);
+  add(box(4.7, 0.4, 0.03, darkWood), 0, TOP - 0.26, 0.08);
 
-  // カウンター
-  add(box(4.6, 0.96, 0.5, darkWood), 0, 0.48, -0.32);
-  add(box(4.7, 0.07, 0.72, topWood), 0, 0.995, -0.28);
-  add(box(4.6, 0.025, 0.02, brass), 0, 0.92, -0.06);
-  for (const x of [-1.5, -0.75, 0, 0.75, 1.5]) add(box(0.6, 0.62, 0.03, textured(wood([120, 70, 44]))), x, 0.46, -0.06);
+  const on = (x: number, z: number) => add(new THREE.Group(), x, TOP, z);
 
-  // サイフォン
-  const siphon = add(new THREE.Group(), -0.72, 1.03, -0.22);
-  add(cylinder(0.13, 0.14, 0.04, darkWood), 0, 0.02, 0, siphon);
-  add(cylinder(0.018, 0.018, 0.5, brass), -0.14, 0.27, 0, siphon);
-  add(box(0.15, 0.02, 0.02, brass), -0.07, 0.3, 0, siphon);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 16), glass), 0, 0.16, 0, siphon);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0x6a3418, { roughness: 0.2 })), 0, 0.16, 0, siphon);
-  add(cylinder(0.09, 0.05, 0.22, glass), 0, 0.4, 0, siphon);
-  // 珈琲カップ
-  const cup = add(new THREE.Group(), -0.27, 1.03, -0.07);
-  add(cylinder(0.125, 0.11, 0.016, porcelain), 0, 0.008, 0, cup);
-  add(cylinder(0.072, 0.052, 0.1, porcelain), 0, 0.066, 0, cup);
-  add(cylinder(0.063, 0.063, 0.004, mat(0x5e2c12, { roughness: 0.15 })), 0, 0.117, 0, cup);
-  add(new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.01, 8, 16), porcelain), 0.08, 0.068, 0, cup);
+  // サイフォン(店の主役の道具)
+  const siphon = on(-0.42, -0.1);
+  add(box(0.22, 0.03, 0.16, darkWood), -0.02, 0.015, 0, siphon);
+  add(box(0.022, 0.42, 0.022, brass), -0.115, 0.23, 0, siphon);
+  add(box(0.115, 0.02, 0.02, brass), -0.062, 0.265, 0, siphon);
+  add(cylinder(0.034, 0.044, 0.042, brass), 0, 0.052, 0, siphon);
+  const flame = add(new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.044, 10), new THREE.MeshBasicMaterial({ color: 0xffb84a })), 0, 0.095, 0, siphon);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 24, 16), glass), 0, 0.178, 0, siphon);
+  add(cylinder(0.066, 0.066, 0.066, mat(0x7a3c1a, { roughness: 0.2 })), 0, 0.148, 0, siphon);
+  add(cylinder(0.076, 0.042, 0.16, glass), 0, 0.358, 0, siphon);
+  for (const [r, y] of [[0.043, 0.268], [0.076, 0.44]]) add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.007, 8, 24), brass), 0, y, 0, siphon).rotation.x = Math.PI / 2;
+
+  // 客に出した一杯
+  const cup = add(new THREE.Group(), 0, TOP, -0.44);
+  add(cylinder(0.11, 0.095, 0.014, porcelain), 0, 0.007, 0, cup);
+  add(cylinder(0.065, 0.048, 0.09, porcelain), 0, 0.06, 0, cup);
+  const drink = mat(0x5e2c12, { roughness: 0.15 });
+  add(cylinder(0.056, 0.056, 0.004, drink), 0, 0.106, 0, cup);
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.009, 8, 16), porcelain), 0.072, 0.062, 0, cup);
   const steamMap = radialGlow('rgba(255,248,232,.5)');
-  const steam = Array.from({ length: 7 }, () => {
+  const steam = Array.from({ length: 6 }, () => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamMap, transparent: true, depthWrite: false }));
     cup.add(s);
     return s;
@@ -172,43 +130,13 @@ export function createCafe(canvas: HTMLCanvasElement) {
   guestCanvas.width = 96; guestCanvas.height = 128;
   const guest = plane(guestCanvas, guestTexture('yuno', 'normal'));
   const guestY = 1.03 + (64 - 104) * -PX;
-  add(guest, 0.06, guestY, -0.76);
+  const SEAT = { x: 0.06, z: -0.8 };
+  add(guest, SEAT.x, guestY, SEAT.z);
   guest.receiveShadow = false;
-  const catCanvas = drawCat();
-  const cat = plane(catCanvas, toTexture(catCanvas));
-  add(cat, 0.66, 1.03 + 15 * PX * 0.9, -0.12);
-  cat.scale.setScalar(0.9);
 
-  // 吊り灯り
-  add(cylinder(0.006, 0.006, 1.4, mat(0x1d1210)), 0.72, 3.25, -0.9);
-  add(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.19, 24, 1, true), mat(0xb8542f, { side: THREE.DoubleSide, emissive: 0x5a1c08 })), 0.72, 2.47, -0.9);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe6ac })), 0.72, 2.39, -0.9);
-  const lamp = add(new THREE.PointLight(0xffb45c, 5, 6, 1.6), 0.72, 2.3, -0.5);
+  const setLamp = buildLamp(kit);
+  const lamp = add(new THREE.PointLight(0xffb45c, 5, 6, 1.6), 0, 2.7, -0.4);
   const counterLamp = add(new THREE.PointLight(0xffa860, 1.5, 3, 1.8), -0.9, 1.7, 0.5);
-
-  // 手前の椅子の背と植物(ぼかして奥行きを出す)
-  const chair = add(new THREE.Group(), -0.72, 0, 1.0);
-  for (const x of [-0.24, 0.24]) add(cylinder(0.03, 0.03, 1.2, darkWood), x, 0.6, 0, chair);
-  add(box(0.54, 0.09, 0.05, topWood), 0, 1.18, 0, chair);
-  add(box(0.5, 0.05, 0.04, darkWood), 0, 1.0, 0, chair);
-  const leaves = (x: number, y: number, z: number, count: number, spread: number, drop: number) => {
-    for (let i = 0; i < count; i++) {
-      const leaf = add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), mat(i % 2 ? 0x4d6b35 : 0x6d8c45)),
-        x + Math.sin(i * 2.4) * spread * ((i % 5) / 5 + 0.3), y + ((i % 9) / 9) * drop, z + Math.cos(i * 2.4) * 0.1);
-      leaf.scale.set(1, 0.35, 0.7);
-      leaf.rotation.set(Math.sin(i) * 0.7, i, Math.cos(i) * 0.7);
-    }
-  };
-  add(cylinder(0.14, 0.1, 0.5, mat(0x9c5a32)), 0.74, 0.72, 1.0);
-  leaves(0.74, 0.98, 1.0, 26, 0.2, 0.34);
-  leaves(0.72, 2.5, 0.5, 34, 0.24, 0.6); // 吊り鉢のつる
-
-  // 光の筋と、漂うほこり
-  const dustGeometry = new THREE.BufferGeometry();
-  dustGeometry.setAttribute('position', new THREE.Float32BufferAttribute(
-    Array.from({ length: 90 }, (_, i) => [((i * 61) % 240) / 100 - 1.2, 1 + ((i * 37) % 180) / 100, -1.8 + ((i * 83) % 240) / 100]).flat(), 3));
-  const dust = new THREE.Points(dustGeometry, new THREE.PointsMaterial({ color: 0xffdca0, size: 0.012, transparent: true, opacity: 0.55, depthWrite: false }));
-  scene.add(dust);
 
   const hemisphere = new THREE.HemisphereLight(0xffffff, 0x3a2418, 1);
   scene.add(hemisphere);
@@ -222,61 +150,203 @@ export function createCafe(canvas: HTMLCanvasElement) {
   // 窓から差し込む逆光
   const rim = add(new THREE.PointLight(0xffa050, 3, 4, 1.5), -0.6, 2.1, -1.7);
 
-  function setTime(id: TimeId) {
+  // 店を開ける前に窓から入る光と、扉が開いた間だけ差す外の光(扉は画面の右の外)
+  const windowLight = new THREE.SpotLight(0xffffff, 0, 8, 0.7, 0.9, 1.1);
+  windowLight.position.set(0, 3, -2.2);
+  windowLight.target.position.set(0, 0.9, 0.3);
+  scene.add(windowLight, windowLight.target);
+  const doorLight = add(new THREE.PointLight(0xffffff, 0, 5, 1.4), 1.9, 1.9, -1.1);
+  let daylight = { color: 0xffffff, power: 0 };
+
+  const mood = createMood(kit, scene);
+
+  function setTime(id: TimeId, at?: number): void {
     const t = times[id];
-    skyMaterial.uniforms.top.value.set(t.skyTop);
-    skyMaterial.uniforms.low.value.set(t.skyLow);
-    townMaterials[0].color.set(t.town);
-    townMaterials[1].color.set(t.town).lerp(new THREE.Color(t.skyLow), 0.45);
-    sun.color.set(t.sun); sun.intensity = t.sunPower;
-    rim.color.set(t.sun); rim.intensity = t.sunPower * 1.2;
-    hemisphere.color.set(t.ambient); hemisphere.intensity = t.ambientPower;
-    lamp.intensity = t.lamp; counterLamp.intensity = t.lamp * 0.35;
-    lights.opacity = t.windows;
+    const [h, m] = at === undefined ? t.clock : [Math.floor(at / 60), at % 60];
+    room.hour.rotation.z = -(((h % 12) + m / 60) / 12) * Math.PI * 2;
+    room.minute.rotation.z = -(m / 60) * Math.PI * 2;
+    outside.material.map = viewTexture(id);
+    outside.material.needsUpdate = true;
     rain.visible = t.rain;
+    daylight = { morning: { color: 0xdfe9ff, power: 14 }, evening: { color: 0xffc48a, power: 11 }, night: { color: 0x9db8ec, power: 5 }, rain: { color: 0x9db8ec, power: 5 } }[id];
+    windowLight.color.set(daylight.color);
+    doorLight.color.set(daylight.color);
   }
 
-  function setGuest(id: GuestId, expr: Expr) {
+  /** 店内の明かり。shadowed はまわりを落として灯りの下に光を集める */
+  let lightMode: [boolean, boolean] = [true, true];
+  /** 灯りの明るさ。0 は店を開ける前 */
+  let level = 1;
+  /** カーテンの開き。0 は閉まっている */
+  let drapes = 1;
+  function setLight(shadowed: boolean, blurred: boolean): void {
+    lightMode = [shadowed, blurred];
+    sun.color.set(LIGHT.warm); sun.intensity = LIGHT.sunPower * (shadowed ? 0.45 : 1);
+    rim.color.set(LIGHT.warm); rim.intensity = LIGHT.sunPower * 1.2 * (shadowed ? 1.3 : 1);
+    hemisphere.color.set(LIGHT.ambient); hemisphere.intensity = LIGHT.ambientPower * (shadowed ? 0.38 : 1);
+    lamp.intensity = LIGHT.lamp * (shadowed ? 0.35 : 1);
+    counterLamp.intensity = LIGHT.lamp * 0.35 * (shadowed ? 0.4 : 1);
+    (guest.material as THREE.MeshStandardMaterial).emissiveIntensity = shadowed ? 0.07 : 0.2;
+    for (const light of [sun, rim, lamp, counterLamp]) light.intensity *= level;
+    hemisphere.intensity *= 1.5 - 0.5 * level;
+    hemisphere.color.lerp(new THREE.Color(daylight.color), (1 - level) * 0.7);
+    windowLight.intensity = daylight.power * (1 - level) * (0.1 + 0.9 * drapes);
+    flame.visible = level > 0.5;
+    setLamp(level);
+    mood.set(shadowed, LIGHT.lamp, level);
+    post.setMood(shadowed, blurred);
+  }
+
+  function setGuest(id: GuestId, expr: Expr, visible = true) {
+    walk?.end();
+    guest.visible = cup.visible = visible;
+    seat();
     const material = guest.material as THREE.MeshStandardMaterial;
     material.map = material.emissiveMap = guestTexture(id, expr);
+    drink.color.set(['yuno', 'tokiwa', 'olga'].includes(id) ? 0xc4621f : 0x4a2210); // お茶の客と珈琲の客
   }
 
-  const pointer = new THREE.Vector2();
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  canvas.addEventListener('pointermove', (e) => {
-    const r = canvas.getBoundingClientRect();
-    pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1);
-  });
-  canvas.addEventListener('pointerleave', () => pointer.set(0, 0));
-  const eye = new THREE.Vector2();
+
+  // 客の出入り。画面の右の外から歩いてきて、カウンターの席に座る。
+  type Walk = { leaving: boolean; start: number; from: number; step: number; sat: boolean; on: { step: (n: number) => void; sit: () => void }; end: () => void };
+  let walk: Walk | null = null;
+  const STEPS = 5, STEP_MS = 360, SIT_MS = 380;
+  const seat = () => { guest.position.x = SEAT.x; guest.position.z = SEAT.z; guest.scale.x = 1; guest.rotation.z = 0; lift = 0; };
+  let lift = 0; // 立っている間の高さ
+  function place(k: number): void {
+    // k は 0=画面の外 1=席の前
+    const ease = 1 - (1 - k) ** 1.5;
+    guest.position.x = THREE.MathUtils.lerp(walk!.from, SEAT.x, ease);
+    guest.position.z = THREE.MathUtils.lerp(-1.6, SEAT.z, ease);
+    lift = 0.04 + 0.1 * ease + Math.abs(Math.sin(k * STEPS * Math.PI)) * PX * 2.5;
+    lift = Math.round(lift / (PX / 2)) * (PX / 2); // ドットの刻みで動かす
+    guest.rotation.z = Math.sin(k * STEPS * Math.PI) * 0.022;
+    guest.scale.x = 1 - 0.16 * Math.min(1, (1 - k) * 4); // 歩く間は少し横を向く
+  }
+  function animateWalk(ms: number): void {
+    if (!walk) return;
+    walk.start ||= ms;
+    const t = ms - walk.start, total = STEPS * STEP_MS;
+    const moving = walk.leaving ? t - SIT_MS * 0.6 : t;
+    const k = THREE.MathUtils.clamp(moving / total, 0, 1);
+    const n = Math.floor(k * STEPS);
+    if (moving > 0 && n !== walk.step && n < STEPS) { walk.step = n; walk.on.step(n); }
+    if (walk.leaving) {
+      if (moving <= 0) lift = 0.14 * Math.max(0, t / (SIT_MS * 0.6));
+      else place(1 - k);
+      if (k >= 1) { guest.visible = false; walk.end(); }
+      return;
+    }
+    place(k);
+    if (k < 1) return;
+    if (!walk.sat) { walk.sat = true; walk.on.sit(); }
+    const down = (t - total) / SIT_MS;
+    lift = 0.14 * Math.max(0, 1 - down * down);
+    guest.rotation.z = 0;
+    if (down >= 1) walk.end();
+  }
+  /** 客が入ってくる、または出ていく。終わると解決する */
+  function move(leaving: boolean, on: Walk['on']): Promise<void> {
+    walk?.end();
+    if (!leaving) guest.visible = true;
+    if (still.matches) { guest.visible = !leaving; return Promise.resolve(); }
+    return new Promise((done) => {
+      const edge = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * (3.65 + 1.6) + 0.65;
+      walk = { leaving, start: 0, from: edge, step: -1, sat: false, on, end: () => { walk = null; seat(); done(); } };
+      if (!leaving) place(0);
+    });
+  }
+  /** 扉が開いている間の光。0 から 1 */
+  let door = 0, doorTo = 0;
+  let levelTo = 1;
+  let drapesFrom = -1; // 動き始めた時刻。-1 は動いていない
+  let [drapesStart, drapesTo] = [1, 1];
+  const DRAPES_MS = 1300;
 
   new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
     camera.aspect = w / h;
+    // 横に見える幅を固定する。背の低い画面では、灯りまで入るように少し引く。
+    camera.fov = (Math.atan(THREE.MathUtils.clamp(Math.max(0.238 / camera.aspect, 0.285), 0, 0.39)) * 360) / Math.PI;
+    // カウンターの手前の縁が画面の下端に来るように、映す範囲をずらす
+    camera.clearViewOffset();
+    camera.position.set(0, 2.16, 3.65);
+    camera.lookAt(0, 1.72, -0.9);
+    camera.updateMatrixWorld();
+    const edge = new THREE.Vector3(0, 0.98, 0.11).project(camera);
+    camera.setViewOffset(w, h, 0, ((1 - edge.y) / 2) * h - h, w, h);
     camera.updateProjectionMatrix();
     post.setSize(w, h, Math.min(devicePixelRatio, 2));
   }).observe(canvas);
 
   renderer.setAnimationLoop((ms) => {
     const t = still.matches ? 0 : ms / 1000;
-    // 視点をわずかに動かすと、手前と奥がずれて奥行きが出る
-    eye.lerp(still.matches ? eye.set(0, 0) : pointer, 0.05);
-    camera.position.set(eye.x * 0.28 + Math.sin(t * 0.23) * 0.05, 2.16 - eye.y * 0.1 + Math.sin(t * 0.31) * 0.015, 3.65);
-    camera.lookAt(0, 1.8, -0.9);
-    guest.position.y = guestY + (Math.sin(t * 1.4) > 0.6 ? -PX : 0);
-    pendulum.rotation.z = Math.sin(t * Math.PI) * 0.14;
+    animateWalk(ms);
+    door += (doorTo - door) * 0.12;
+    doorLight.intensity = door * (1 + daylight.power * 0.4);
+    if (level !== levelTo) {
+      level = Math.abs(levelTo - level) < 0.02 || still.matches ? levelTo : level + (levelTo - level) * 0.14;
+      setLight(...lightMode);
+    }
+    if (drapesFrom >= 0) {
+      const k = still.matches ? 1 : Math.min(1, Math.max(0, ms - drapesFrom) / DRAPES_MS);
+      drapes = THREE.MathUtils.lerp(drapesStart, drapesTo, k * k * (3 - 2 * k));
+      room.curtains(drapes);
+      if (k >= 1) drapesFrom = -1;
+    }
+    guest.position.y = guestY + lift + (!walk && Math.sin(t * 1.4) > 0.6 ? -PX : 0);
     rain.position.y = -((t * 2.2) % 0.5);
-    dust.position.y = Math.sin(t * 0.2) * 0.08;
-    dust.rotation.y = Math.sin(t * 0.07) * 0.08;
     steam.forEach((s, i) => {
       const k = (t * 0.28 + i / steam.length) % 1;
       s.position.set(Math.sin(k * 7 + i) * 0.025, 0.14 + k * 0.28, 0);
       s.scale.setScalar(0.05 + k * 0.08);
       s.material.opacity = Math.sin(k * Math.PI) * 0.65;
     });
+    mood.update(t);
     post.render(t);
   });
 
-  return { setTime, setGuest };
+  // 歴史が変わると掛かる地図
+  const mapCanvas = document.createElement('canvas');
+  mapCanvas.width = 96; mapCanvas.height = 72;
+  const mapTexture = toTexture(mapCanvas);
+  const wallMap = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.MeshStandardMaterial({ map: mapTexture, roughness: 0.9 }));
+  wallMap.position.set(-1.14, 2.7, -2.33);
+  wallMap.visible = false;
+  scene.add(wallMap);
+  function setMap(kind: 'stars' | 'names' | 'body' | 'none' | null): void {
+    wallMap.visible = kind !== null;
+    if (kind) { drawMap(mapCanvas, kind); mapTexture.needsUpdate = true; }
+  }
+
+  return {
+    setTime, setGuest, setLight, setMap,
+    /** 客を見せる準備。席に着くまで一杯は出さない */
+    prepare(id: GuestId) { setGuest(id, 'normal', false); },
+    enter: (on: Walk['on']) => move(false, on),
+    leave(on: Walk['on']) { cup.visible = false; return move(true, on); },
+    /** 出入りの途中なら、すぐ終わらせる */
+    skip() {
+      const leaving = walk?.leaving;
+      walk?.end();
+      if (leaving) guest.visible = false;
+    },
+    serve() { cup.visible = true; },
+    door(open: boolean) { doorTo = open ? 1 : 0; },
+    /** カーテン。閉めるときと、途中からのときは、すぐ変える */
+    curtains(open: boolean, now = false) {
+      if (!now) { [drapesStart, drapesTo, drapesFrom] = [drapes, open ? 1 : 0, performance.now()]; return; }
+      drapesFrom = -1;
+      drapes = open ? 1 : 0;
+      room.curtains(drapes);
+      setLight(...lightMode);
+    },
+    /** 店の灯り。すぐ変えるか、ふわっとつけるか */
+    lights(on: boolean, now = false) {
+      levelTo = on ? 1 : 0;
+      if (now) { level = levelTo; setLight(...lightMode); }
+    },
+  };
 }

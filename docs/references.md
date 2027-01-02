@@ -13,3 +13,23 @@
 ## 音
 
 - 湯を注ぐ音と沸く音: Wikimedia Commons「[Boiling water being poured into a mug for tea.ogg](https://commons.wikimedia.org/wiki/File:Boiling_water_being_poured_into_a_mug_for_tea.ogg)」(cori、パブリックドメイン)。一部を切り出し、大きさをそろえて `prototypes/brew/sounds.js` に入れた。ミルやガラスなど他の音は計算で作っている
+
+ドリンクづくりを作るときは、同じ sakurai-skill の手応えの項目(成功の瞬間の一瞬の停止、待ち時間を削る)を読み直す。
+
+## 自然な日本語とセリフ(2027-01-02 に確認)
+
+導入はせず、原則だけを使った。読んだ範囲では、文章と無関係な指示は見つからなかった(読み取りは要約を返す道具を通した)。どちらも記事向けで、会話文の規則はない。
+
+| 資料 | 性質 | 読んだ範囲 |
+|---|---|---|
+| [iKora128/stop-ai-slop-jp](https://github.com/iKora128/stop-ai-slop-jp)(MIT、Daichi Nagashima) | Claude 用の文章スキル | SKILL.md、references の phrases / structures / examples |
+| [makotofalcon/humanizer-ja](https://github.com/makotofalcon/humanizer-ja)(ライセンス表記は SKILL.md になし) | 同上 | SKILL.md |
+
+### セリフに当てはめた決まり
+
+- 「AではなくB」、きれいにまとめる結び、格言めいた言い切りを避ける
+- 三つ並べをしない。文の長さと語尾をそろえない
+- 抽象語より、その人の生活の物や数(三年、三丁目、昆布の端)を出す
+- 比喩や決め台詞を控える。言い淀みや脱線を少し残す
+- 伝え聞いたことは「そう聞いてる」「らしい」で話す
+- 人ごとに一人称と口調を分ける
