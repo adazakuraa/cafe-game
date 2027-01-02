@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>味の地図(パズル型)</title>
+<meta name="claude:search" content="珈琲の味を地図の上の点として動かし、客の言葉が指す場所へ運ぶパズル。豆を選び、挽き方や抽出の手を順に打つ。味見で方角を聞き、渋みの霧を避け、香りを拾う。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#2c1e18;--paper:#efe4c8;--wood:#2b1a14;--brass:#c39447}
+*{box-sizing:border-box}
+html,body{margin:0;background:#1c120f;color:var(--paper);font-family:'Hiragino Sans','Noto Sans JP',sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+main{max-width:440px;margin:0 auto;padding:10px 12px 28px;background:var(--wood);min-height:100vh}
+h1{font-size:16px;margin:0 0 6px;color:#f0c46a}
+button{font:inherit;font-weight:700;color:var(--paper);background:#4a2d20;border:1.5px solid var(--brass);border-radius:10px;min-height:46px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #f0c46a}
+button:disabled{opacity:.35}
+button.on{background:var(--paper);color:var(--ink)}
+.order{padding:8px 12px;background:var(--paper);color:var(--ink);border-radius:6px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px #8a6a3f;font-size:14px;line-height:1.6;margin:6px 0;min-height:60px}
+.order b{color:#6e2f5c;margin-right:6px}
+canvas{display:block;width:100%;touch-action:none;border:2px solid var(--brass);border-radius:8px}
+p{font-size:13px;line-height:1.6;margin:6px 0}
+.grid{display:grid;gap:6px;grid-template-columns:repeat(3,1fr)}
+.say{min-height:3.4em;text-align:center;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>味の地図(パズル型)</h1>
+
+<div class="order" id="order"></div>
+<canvas id="c" width="600" height="600" aria-label="味の地図"></canvas>
+<p class="say" id="say" aria-live="polite"></p>
+<div class="grid" id="tools"></div>
+<div class="grid" style="margin-top:8px"><button id="taste">味見</button><button id="reset">淹れ直す</button><button id="serve">出す</button></div>
+<p>言葉から目的地を読み、手を3つまで打って運びます。<b>手は1回目で道筋を見て、2回目で決定。</b>★は、注文どおり・渋みの霧を通らない・香り(✦)を拾う、の3つ。</p>
+<script>
+'use strict';
+let ac;const wake=()=>{try{ac??=new AudioContext();ac.resume()}catch{}};
+function tone(f,d=.1,type='sine',v=.08,to=f){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+const fanfare=n=>[523,659,784,1047].slice(0,n+1).forEach((f,i)=>setTimeout(()=>tone(f,.22,'triangle',.09),i*80));
+const BEANS=[['浅煎り',[80,200]],['中煎り',[150,150]],['深煎り',[220,100]]];
+const MOVES={fine:['細かく挽く',[[35,-30]]],coarse:['粗く挽く',[[-30,35]]],steep:['じっくり浸す',[[0,-35],[15,-15]]],quick:['さっと落とす',[[-20,25],[10,25]]],hot:['熱い湯',[[50,5]]],warm:['ぬるめの湯',[[-50,-5]]]};
+/* sol は必ず解ける手順の一例。目的地はその終点 */
+const LEVELS=[
+{who:'バルド',o:'雨の日みたいに、重たいのを。苦くて結構。',bean:2,sol:['steep','fine'],mud:[[252,88]]},
+{who:'テオ',o:'目の覚める、明るいのを。さらっと飲めるやつ。',bean:0,sol:['quick','warm'],mud:[[45,195],[120,250]]},
+{who:'テオ',o:'果物っぽさを、じっくり濃く引き出してほしいです。',bean:1,sol:['steep','warm'],mud:[[100,150],[160,80]]},
+{who:'バルド',o:'苦いのは要るが、重いのは困る。',bean:2,sol:['quick','hot','coarse'],mud:[[172,150],[268,195]]},
+{who:'ユノ',o:'酸っぱさは少し。けれど、軽くあしらわれるのは嫌。重みをちょうだい。',bean:0,sol:['steep','fine','warm'],mud:[[110,165],[120,110]]},
+{who:'ユノ',o:'どこにも寄らないものを。真ん中より、ほんの少しだけ苦い夜寄りで。',bean:0,sol:['fine','hot','steep'],mud:[[150,150],[135,190],[200,160]]}];
+const $=id=>document.getElementById(id),g=$('c').getContext('2d');
+let lv=0,path,used,bean,preview,tastes,done,anim=0,stars={};
+try{const s=JSON.parse(localStorage.getItem('map')||'{}');lv=s.lv||0;stars=s.stars||{}}catch{}
+const add=(p,v)=>[p[0]+v[0],p[1]+v[1]];
+const clampP=p=>p.map(v=>Math.max(8,Math.min(292,v)));
+function walk(from,id){let p=from;return MOVES[id][1].map(v=>p=clampP(add(p,v)))}
+const L=()=>LEVELS[lv];
+function route(){let p=[BEANS[L().bean][1]];L().sol.forEach(id=>p.push(...walk(p.at(-1),id)));return p}
+const goal=()=>route().at(-1);
+const dist=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t)};
+const aroma=()=>{const r=route(),i=Math.ceil(r.length/2);return [(r[i][0]+r[i-1][0])/2,(r[i][1]+r[i-1][1])/2]};
+const passes=(pts,c,rad)=>pts.some((p,i)=>i&&dist(c,pts[i-1],p)<rad);
+const mudR=17;
+const muds=()=>{const r=route();return L().mud.filter(m=>!passes(r,m,mudR+4))};
+function reset(){path=[];used=[];bean=null;preview=null;done=false;tastes=2;ui('まず豆を選んでください。')}
+function ui(msg){if(msg!==undefined)$('say').textContent=msg;
+ $('order').innerHTML=`<small>${lv+1}/${LEVELS.length} ${'★'.repeat(stars[lv]||0)}</small><br><b>${L().who}</b>「${L().o}」`;
+ const t=$('tools');t.innerHTML='';
+ const list=bean===null?BEANS.map((b,i)=>[i,b[0]]):Object.entries(MOVES).map(([k,m])=>[k,m[0]]);
+ for(const[k,n]of list){const b=document.createElement('button');b.textContent=n;if(preview===k)b.className='on';b.disabled=done||(bean!==null&&used.length>=3);b.onclick=()=>pick(k);t.append(b)}
+ $('taste').textContent=`味見 あと${tastes}`;$('taste').disabled=done||bean===null||!tastes;$('serve').disabled=!done&&bean===null;$('serve').textContent=done?'次の客':'出す';$('reset').textContent='淹れ直す'}
+function pick(k){wake();if(bean===null){bean=k;path=[BEANS[k][1]];tone(300+k*80,.15,'triangle');ui('手を選ぶと、味の動く道筋が見えます。');return}
+ if(preview!==k){preview=k;tone(500,.05);ui(`${MOVES[k][0]}:もう一度押すと決定`);return}
+ preview=null;const seg=walk(path.at(-1),k),before=path.length;path.push(...seg);used.push(k);anim=before;
+ const s=[path[before-1],...seg];let msg=`あと${3-used.length}手`;tone(220,.35,'sine',.08,440);
+ if(muds().some(m=>passes(s,m,mudR))){msg='渋みの霧を通ってしまった……。';tone(140,.3,'sawtooth',.06,90)}else if(passes(s,aroma(),14)){msg='ふわっと香りが立った!';fanfare(1)}
+ ui(msg)}
+const words=()=>{const p=path.at(-1),q=goal(),a=[];const dx=q[0]-p[0],dy=q[1]-p[1];if(Math.abs(dx)>14)a.push(dx>0?'もっと苦く':'もっと酸味を');if(Math.abs(dy)>14)a.push(dy<0?'もっと重く':'もっと軽く');return a.length?a.join('、'):'これだ、という香り'};
+$('taste').onclick=()=>{tastes--;tone(700,.1);ui(`味見:「${words()}」`)};
+$('reset').onclick=()=>reset();
+$('serve').onclick=()=>{if(done){lv=(lv+1)%LEVELS.length;save();reset();return}
+ done=true;preview=null;const ok=Math.hypot(path.at(-1)[0]-goal()[0],path.at(-1)[1]-goal()[1])<26;
+ const clean=!muds().some(m=>passes(path,m,mudR)),scent=passes(path,aroma(),14);const n=ok?1+clean+scent:0;
+ stars[lv]=Math.max(stars[lv]||0,n);save();if(n)fanfare(n);else tone(200,.5,'triangle',.08,100);
+ ui(ok?`${'★'.repeat(n)} 「これが飲みたかった」${clean?'':'(少し渋い)'}`:`「ちがうな。${words()}、だった」`)};
+function save(){try{localStorage.setItem('map',JSON.stringify({lv,stars}))}catch{}}
+const line=(pts,c,w,dash=[])=>{g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash);g.lineCap=g.lineJoin='round';g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke();g.setLineDash([])};
+const dot=(p,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(p[0],p[1],r,0,7);g.fill()};
+const text=(t,x,y,c='#6b4a34',s=11,a='center')=>{g.fillStyle=c;g.font=`bold ${s}px sans-serif`;g.textAlign=a;g.fillText(t,x,y)};
+let shown=null;
+function draw(t){g.setTransform(2,0,0,2,0,0);g.fillStyle='#e9dcbc';g.fillRect(0,0,300,300);
+ for(let i=30;i<300;i+=30){line([[i,0],[i,300]],'#0000000d',1);line([[0,i],[300,i]],'#0000000d',1)}
+ text('重い・コク',150,14);text('軽い',150,294);text('酸味',6,154,'#6b4a34',11,'left');text('苦味',294,154,'#6b4a34',11,'right');
+ for(const m of muds()){const q=g.createRadialGradient(m[0],m[1],3,m[0],m[1],mudR+6);q.addColorStop(0,'#5d6b3acc');q.addColorStop(1,'#5d6b3a00');dot(m,mudR+6,q);text('渋',m[0],m[1]+4,'#eef0d8')}
+ const a=aroma();if(!passes(path.slice(0,anim+3),a,14)){g.save();g.translate(...a);g.rotate(t/900);text('✦',0,6,'#b8761f',18);g.restore()}
+ BEANS.forEach(([n,p],i)=>{dot(p,bean===null?9:4,['#b0743a','#7a4220','#3a1a0a'][i]);if(bean===null)text(n,p[0],p[1]+22)});
+ if(done){g.globalAlpha=.35;dot(goal(),26,'#4f8f3a');g.globalAlpha=1;line([...Array(33)].map((_,i)=>[goal()[0]+26*Math.cos(i/5.1),goal()[1]+26*Math.sin(i/5.1)]),'#3f7a2c',2,[4,4])}
+ if(path.length){if(!shown)shown=[...path[0]];const tgt=path[Math.min(anim,path.length-1)];shown[0]+=(tgt[0]-shown[0])*.18;shown[1]+=(tgt[1]-shown[1])*.18;if(Math.hypot(tgt[0]-shown[0],tgt[1]-shown[1])<2&&anim<path.length-1)anim++;
+  line([...path.slice(0,anim),shown],'#7a4220',4);if(preview){const s=[path.at(-1),...walk(path.at(-1),preview)];line(s,'#2c1e18',2,[5,5]);dot(s.at(-1),6,'#2c1e1866')}
+  dot(shown,11,'#fff8e6');dot(shown,8,'#5a2c12')}else{shown=null;anim=0}
+ requestAnimationFrame(draw)}
+reset();requestAnimationFrame(draw);
+</script>
+</main>
+</body>
+</html>

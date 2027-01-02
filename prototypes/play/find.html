@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>品書きづくり(発見型)</title>
+<meta name="claude:search" content="珈琲に温度と具を組み合わせて新しい一杯を見つけ、品書きを増やす遊び。客の謎かけの注文に合う一杯を出すと、話の続きが聞ける。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#2c1e18;--paper:#efe4c8;--wood:#2b1a14;--brass:#c39447}
+*{box-sizing:border-box}
+html,body{margin:0;background:#1c120f;color:var(--paper);font-family:'Hiragino Sans','Noto Sans JP',sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+main{max-width:440px;margin:0 auto;padding:10px 12px 28px;background:var(--wood);min-height:100vh}
+h1{font-size:16px;margin:0 0 6px;color:#f0c46a}
+button{font:inherit;font-weight:700;color:var(--paper);background:#4a2d20;border:1.5px solid var(--brass);border-radius:10px;min-height:46px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #f0c46a}
+button:disabled{opacity:.35}
+button.on{background:var(--paper);color:var(--ink)}
+.order{padding:8px 12px;background:var(--paper);color:var(--ink);border-radius:6px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px #8a6a3f;font-size:14px;line-height:1.6;margin:6px 0;min-height:60px}
+.order b{color:#6e2f5c;margin-right:6px}
+canvas{display:block;width:100%;touch-action:none;border:2px solid var(--brass);border-radius:8px}
+p{font-size:13px;line-height:1.6;margin:6px 0}
+.grid{display:grid;gap:6px;grid-template-columns:repeat(3,1fr)}
+.say{min-height:3.4em;text-align:center;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>品書きづくり(発見型)</h1>
+
+<div class="order" id="order"></div>
+<canvas id="c" width="600" height="400" aria-label="グラス" style="aspect-ratio:3/2"></canvas>
+<p class="say" id="say" aria-live="polite">温度と具(2つまで)を選んで「淹れる」。</p>
+<div class="grid" style="grid-template-columns:1fr 1fr" id="temp"></div>
+<div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:6px" id="adds"></div>
+<div class="grid" style="margin-top:8px;grid-template-columns:1fr 2fr"><button id="clear">戻す</button><button id="make">淹れる</button></div>
+<h1 style="margin-top:14px" id="count"></h1>
+<div class="grid" id="book"></div>
+<p><button id="wipe" style="width:100%">品書きを白紙に戻す</button></p>
+<script>
+'use strict';
+let ac;const wake=()=>{try{ac??=new AudioContext();ac.resume()}catch{}};
+function tone(f,d=.1,type='sine',v=.08,to=f){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+const fanfare=n=>[523,659,784,1047].slice(0,n+1).forEach((f,i)=>setTimeout(()=>tone(f,.22,'triangle',.09),i*80));
+const ADDS={milk:['牛乳','#f3ead8'],cream:['生クリーム','#fffaf0'],ice:['アイスクリーム','#f7e7b0'],brandy:['洋酒','#c9772a'],mitsu:['黒蜜','#5a2a08'],orange:['蜜柑','#f29a2e'],soda:['炭酸','#bfe3e6'],cinnamon:['肉桂','#a8622c'],salt:['塩','#ffffff'],egg:['卵黄','#ffc93c']};
+const R=[['h','','珈琲','すべての始まり。'],['c','','アイス珈琲','氷が鳴る。'],['h','milk','カフェオレ','夜と乳が半分ずつ。'],['c','milk','アイスオレ','汗をかくグラス。'],['h','cream','ウインナー珈琲','混ぜないで、雲ごと。'],['h','brandy','カフェ・ロワイヤル','青い火がひと呼吸。'],['h','ice','アフォガート','溶ける前に。'],['c','ice','珈琲フロート','境目がしゃりしゃりする。'],['c','soda','珈琲ソーダ','苦い泡。慣れると戻れない。'],['c','orange','蜜柑珈琲','下が朝焼け、上が夜。'],['h','salt','塩珈琲','甘くないのに丸い。'],['h','mitsu','黒蜜珈琲','底に沼がある。'],['h','cinnamon','肉桂珈琲','舟が一艘、沈むまで。'],['h','cream,brandy','港の酔い雲','船乗りの風邪薬。'],['h','milk,mitsu','黒蜜オレ','戒律を一つ休ませる味。'],['h','cinnamon,milk','霜の朝','冬の匂いがする。'],['h','egg,mitsu','卵珈琲','飲むお菓子。'],['c','orange,soda','月見ソーダ','泡の中を月が昇る。'],['c','milk,mitsu','夕立','甘くて、すぐ止む。'],['h','cream,salt','波の花','しょっぱい雲。'],['c','brandy,ice','夜ふかしフロート','大人の溶け方。'],['h','cinnamon,orange','暖炉','皮を炙った匂い。']];
+const Q=[{who:'テオ',o:'冬の朝みたいなやつを。吐く息が白いくらいの。',a:'霜の朝',s:'「故郷の温室は、冬だけ曇るんです。苗は曇りガラスの光が好きで」'},{who:'ユノ',o:'今日は戒律を一つ、休ませたいの。甘くて、やわらかいものを。',a:'黒蜜オレ',s:'「休ませた戒律は、戻ってきた時に少し形が変わっているのよ」'},{who:'バルド',o:'下と上で、時刻の違う一杯はあるかね。',a:'蜜柑珈琲',s:'「混ぜれば一つの時刻になる。時計も、そうやって嘘をつく」'},{who:'テオ',o:'空にあるものが、昇ってくるのを飲みたいです。',a:'月見ソーダ',s:'「この子、月の夜だけ葉が少し開くんです。誰も信じないけど」'},{who:'ユノ',o:'海を思い出すもの。泣かずに飲めるやつ。',a:'波の花',s:'「港を出た人がいたの。塩は清めではなくてよ、と言ったでしょう」'},{who:'バルド',o:'菓子と珈琲、どちらか決められん。',a:'アフォガート',s:'「溶けきる前の一瞬だけ、両方だ。そこに住みたいものだ」'}];
+const $=id=>document.getElementById(id),g=$('c').getContext('2d');
+let temp='h',sel=[],found=[],q=0,cur=null,born=0,hint=null;
+try{const s=JSON.parse(localStorage.getItem('find')||'{}');found=s.found||[];q=s.q||0}catch{}
+const save=()=>{try{localStorage.setItem('find',JSON.stringify({found,q}))}catch{}};
+function ui(){const Qc=Q[q];$('order').innerHTML=Qc?`<small>謎かけ ${q+1}/${Q.length}</small><br><b>${Qc.who}</b>「${Qc.o}」`:'<b>常連</b>ぜんぶの謎かけに応えた。残りの一杯も探してみて。';
+ const btn=(box,label,on,f)=>{const b=document.createElement('button');b.innerHTML=label;if(on)b.className='on';b.onclick=()=>{wake();f()};box.append(b)};
+ $('temp').innerHTML='';btn($('temp'),'熱い',temp==='h',()=>{temp='h';cur=null;ui()});btn($('temp'),'冷たい',temp==='c',()=>{temp='c';cur=null;ui()});
+ $('adds').innerHTML='';for(const[k,[n,c]]of Object.entries(ADDS))btn($('adds'),`<span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${c}"></span><br><small>${n}</small>`,sel.includes(k),()=>{cur=null;tone(500+Object.keys(ADDS).indexOf(k)*50,.08,'triangle');sel=sel.includes(k)?sel.filter(x=>x!==k):[...sel,k].slice(-2);ui()});
+ $('count').textContent=`品書き ${found.length}/${R.length}`;$('book').innerHTML='';
+ R.forEach((r,i)=>{const has=found.includes(i);btn($('book'),has?`<small>${r[2]}</small>`:'？？？',hint===i,()=>{cur=null;if(has){temp=r[0];sel=r[1]?r[1].split(','):[];$('say').textContent=r[3]}else{hint=i;const a=r[1]?r[1].split(','):[];$('say').textContent=`ヒント:${r[0]==='h'?'熱い':'冷たい'}一杯。${a.length?`具は${a.length}つ、ひとつは「${ADDS[a[0]][0]}」`:'具はいらない'}`}ui()})})}
+$('clear').onclick=()=>{sel=[];cur=null;$('say').textContent='温度と具(2つまで)を選んで「淹れる」。';ui()};
+$('wipe').onclick=()=>{found=[];q=0;sel=[];cur=null;hint=null;save();ui()};
+$('make').onclick=()=>{wake();const key=[...sel].sort().join(','),i=R.findIndex(r=>r[0]===temp&&r[1].split(',').sort().join(',')===key);born=performance.now();cur={i,adds:[...sel],temp};
+ let t;if(i<0){t='……謎の一杯。品書きには載せないでおこう。';tone(180,.4,'sawtooth',.05,90)}else{const fresh=!found.includes(i);if(fresh){found.push(i);fanfare(3);navigator.vibrate?.(30)}else tone(660,.15,'triangle');t=`${fresh?'新しい一杯!':''}「${R[i][2]}」${R[i][3]}`;
+  const Qc=Q[q];if(Qc&&R[i][2]===Qc.a){t+=`<br><b style="color:#f0c46a">${Qc.who}</b>${Qc.s}`;q++;fanfare(3)}}
+ save();ui();$('say').innerHTML=t};
+function draw(now){g.setTransform(2,0,0,2,0,0);g.fillStyle='#3a231a';g.fillRect(0,0,300,200);g.fillStyle='#5a3520';g.fillRect(0,172,300,28);g.fillStyle='#c39447';g.fillRect(0,171,300,3);
+ const a=cur?cur.adds:sel,t=cur?cur.temp:temp,k=cur?Math.min(1,(now-born)/700):0,has=x=>a.includes(x);
+ const shape=()=>{g.beginPath();g.moveTo(110,50);g.lineTo(190,50);g.lineTo(178,170);g.lineTo(122,170);g.closePath()};
+ shape();g.fillStyle='#ffffff14';g.fill();
+ if(cur){g.save();shape();g.clip();const top=170-100*k;let col='#3a1a0a';g.fillStyle=col;g.fillRect(100,top,100,170-top);
+  if(has('milk')){g.fillStyle='#d9b48c';g.fillRect(100,top,100,170-top)}
+  const band=(c,h)=>{const q2=g.createLinearGradient(0,170-h,0,170);q2.addColorStop(0,c+'00');q2.addColorStop(.6,c);g.fillStyle=q2;g.fillRect(100,170-h,100,h)};
+  if(has('mitsu'))band('#1a0800',34*k);if(has('orange'))band('#f29a2e',60*k);if(has('brandy'))band('#c9772a',30*k);
+  if(has('soda'))for(let n=0;n<26;n++){g.strokeStyle='#dff6f8aa';g.beginPath();g.arc(125+(n*23)%52,168-((now/14+n*31)%100)*k,1.5+n%3,0,7);g.stroke()}
+  g.restore();const y=top;g.fillStyle=has('milk')?'#e8cfa8':'#8a4a22';g.beginPath();g.ellipse(150,y,33+(170-y)/12,4,0,0,7);g.fill();
+  const blob=(x,yy,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,yy,r,0,7);g.fill()};
+  if(k>.8){if(has('cream'))[[-22,0,15],[0,-6,20],[22,0,15],[0,-22,11],[0,-33,6]].forEach(([dx,dy,r])=>blob(150+dx,y+dy,r,'#fffaf0'));
+   if(has('ice')){blob(150,y-10,23,'#f7e7b0');blob(140,y-18,7,'#fff6d6')}
+   if(has('egg')){[-18,0,18].forEach(dx=>blob(150+dx,y-2,14,'#ffd96a'));blob(150,y-10,10,'#ffc93c')}
+   if(has('orange')){blob(186,y-12,15,'#f29a2e');blob(186,y-12,11,'#ffc15e')}
+   if(has('cinnamon')){g.strokeStyle='#a8622c';g.lineWidth=7;g.beginPath();g.moveTo(132,y+30);g.lineTo(184,y-36);g.stroke()}
+   if(has('salt'))for(let n=0;n<14;n++){g.fillStyle='#fff';g.fillRect(128+(n*17)%44,y-4-(n*7)%26,2,2)}
+   if(has('brandy')&&t==='h'){const f=Math.sin(now/70)*3;g.globalAlpha=.75;blob(150,y-18,7,'#4f7dff');g.fillStyle='#4f7dff';g.beginPath();g.moveTo(143,y-18);g.lineTo(150+f,y-40);g.lineTo(157,y-18);g.fill();g.globalAlpha=1}}
+  if(t==='c')for(let n=0;n<4;n++){g.fillStyle='#d9f2fa66';g.fillRect(128+n*13,y+6+(n%2)*14+Math.sin(now/400+n)*2,13,13)}
+  else for(let n=0;n<3;n++){g.strokeStyle='#ffffff33';g.lineWidth=3;g.beginPath();for(let s=0;s<30;s+=3)g.lineTo(135+n*15+Math.sin(now/300+s/6+n*2)*5,y-30-s);g.stroke()}}
+ shape();g.strokeStyle='#e8f4f6';g.lineWidth=2.5;g.stroke();g.fillStyle='#ffffff30';g.fillRect(120,62,5,90);
+ requestAnimationFrame(draw)}
+ui();requestAnimationFrame(draw);
+</script>
+</main>
+</body>
+</html>
