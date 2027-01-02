@@ -145,5 +145,5 @@ export function buildRoom(kit: Kit): Room {
   bookcase(kit, group, -2.4, -0.98, 1.92, 1);
   bookcase(kit, group, 0.98, 2.4, 1.92, 4);
   globe(kit, group, -1.14, 1.95);
-  return { group, ...clock(kit, group, 1.25, 2.5) };
+  return { group, ...clock(kit, group, 1.23, 2.5) };
 }
