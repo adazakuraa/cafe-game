@@ -150,7 +150,9 @@ const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tip0 = new THREE.V
 export const events = {};
 function splash(p, y, col, o, r) { const a = Math.random() * 6.28, v = 14 + Math.random() * 22; if (Math.hypot(p.x + Math.cos(a) * v * 0.16 - o.x, p.z + Math.sin(a) * v * 0.16 - o.z) < r) drops.add(p.x, y + 1, p.z, Math.cos(a) * v, 50 + Math.random() * 60, Math.sin(a) * v, 0.45 + Math.random() * 0.5, col, y); }
 export const extras = makeExtras(root, MUG, cupful, splash);
-const milkCol = new THREE.Color('#b07c4c'), milkThin = new THREE.Color('#cf9f70');
+/* 牛乳の割合ごとの色。牛乳だけなら白く、コーヒーが混ざるほど茶色くなる */
+const MIX = [[0.3, '#7a4522'], [0.5, '#a87248'], [0.68, '#c69a70'], [0.85, '#dfc6a4'], [1, '#f1e8d6']].map(([k, c]) => [k, new THREE.Color(c)]);
+function mixColor(out, coffee, k) { let a = [0, coffee]; for (const b of MIX) { if (k <= b[0]) return out.lerpColors(a[1], b[1], (k - a[0]) / (b[0] - a[0])); a = b; } return out.copy(a[1]); }
 /* G はゲームの状態。これを写して描く */
 export function render(G, dt, t) {
   const ss = G.step, after = AFTER.includes(ss);
@@ -229,7 +231,7 @@ export function render(G, dt, t) {
   if (wasBrown && !pouring) for (let n = 0; n < 2; n++) drops.add(pose.lipX - 1, pose.lip - 2 + n * 7, MUG.z, -12, -20 * n, 0, 1.2 - n * 0.3, '#6a3212', cupY, () => { cupful.slosh.amp = Math.max(cupful.slosh.amp, 0.45); events.drip?.(); });
   wasBrown = pouring;
   cupful.set(MUG.x, cupY - 52, MUG.z, dt, t); cupful.u.ext.value = 1.2; cupful.u.thin.value.set('#a8602a'); cupful.u.deep.value.set(c).multiplyScalar(0.5); cupful.u.foam.value = ss === 'end' ? 0.45 : 0.65; cupful.u.span.value = 40;
-  const mk = G.milk / Math.max(0.001, G.mug); if (mk > 0) { const a = Math.min(1, Math.pow(mk, 0.7) * 1.25); cupful.u.deep.value.lerp(milkCol, a); cupful.u.thin.value.lerp(milkThin, a); }
+  const mk = Math.min(1, G.milk / Math.max(0.001, G.mug)); cupful.u.white.value = THREE.MathUtils.smoothstep(mk, 0.25, 0.9); if (mk > 0) { mixColor(cupful.u.deep.value, tmpC.copy(cupful.u.deep.value), mk); cupful.u.thin.value.lerp(cupful.u.deep.value, mk); }
   if (G.menu === 'wiener' && ss !== 'serve') cupful.u.foam.value = 0.2;
   cupful.u.R.value = radiusAt(cupY) - 0.3;
   drops.update(dt);

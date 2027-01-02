@@ -10,7 +10,7 @@ export const MENUS = {
 /* プレスを使わない2つの文章 */
 export const RIG = {
   turk: {
-    items: ['粉', '砂糖', '水'], sugar: ['砂糖なし', '砂糖 1杯', '砂糖 2杯'], first: '粉が先', full: 'もう十分甘い', early: 'まだ早い', soon: '少し早い', just: '寸前!', over: 'ふきこぼれ', foam: '泡', now: 'はなす!', hold: '押して砂に埋める', left: '残った泡', keep: '泡', lost: '泡が割れた', enough: 'いまだ', tip: '↓ ゆっくり傾ける',
+    items: ['粉', '砂糖', '水'], sugar: '砂糖 {n}杯', plain: '砂糖なし', first: '粉が先', early: 'まだ早い', soon: '少し早い', just: '寸前!', over: 'ふきこぼれ', foam: '泡', now: 'はなす!', hold: '押して砂に埋める', left: '残った泡', keep: '泡', lost: '泡が割れた', enough: 'いまだ', tip: '↓ ゆっくり傾ける',
     rows: { sugar: '甘さ', boil: '沸かし', froth: '泡' },
     say: { sweet: { bald: '甘い。今日は苦いままがよかった。', yuno: '甘すぎるわ。', theo: 'ちょっと甘すぎます。' }, bitter: { bald: '苦いな。', yuno: '砂糖は一杯と言ったのに。', theo: 'にがっ。砂糖、入ってますか。' }, boil: { bald: 'ふきこぼしたか。香りまで逃げたな。', yuno: '沸かし方が荒いわ。', theo: 'なんだか粉っぽいです。' }, froth: { bald: '泡が消えておる。', yuno: '泡のないトルココーヒーなんて。', theo: '泡、なくなっちゃいましたね。' } },
   },
@@ -32,7 +32,7 @@ export const ORDERS = [
   { menu: 'wiener', id: 'theo', o: 'ふわふわのクリームのを。コーヒーは苦くて軽めで。', bean: 2, grind: 0, temp: 0, time: 0 },
   { menu: 'turk', id: 'bald', o: '砂で沸かしたのを。砂糖は要らん。', sugar: 0 },
   { menu: 'turk', id: 'yuno', o: 'トルコのを。お砂糖は一杯だけ。', sugar: 1 },
-  { menu: 'turk', id: 'theo', o: '砂のコーヒー、うんと甘くしてください。', sugar: 2 },
+  { menu: 'turk', id: 'theo', o: '砂のコーヒー、うんと甘くしてください。', sugar: 3, more: true },
   { menu: 'lever', id: 'yuno', o: 'アイスに、濃いのをほんの少しだけかけて。', amt: 0 },
   { menu: 'lever', id: 'bald', o: 'アイスとコーヒーを、ほどよく。', amt: 1 },
   { menu: 'lever', id: 'theo', o: 'アイスが溺れるくらい、コーヒーたっぷりで。', amt: 2 },

@@ -37,6 +37,7 @@ export function makeRigs(h) {
     const drink = rod(1, 0.6, coffee), froth = mesh(new THREE.CircleGeometry(1, 40), Object.assign(foamMat.clone(), { transparent: true })); froth.rotation.x = -Math.PI / 2; cup.add(drink, froth);
     gr.add(tray, pot, tin, sugar, jug, spoon, cup); const water = stream(gr), pour = stream(gr);
     const GOLD = 0.72, SRC = { coffee: tin, sugar }, k = () => G().k;
+    const spoons = (n) => (n ? RIG.turk.sugar.replace('{n}', n) : RIG.turk.plain);
     return {
       group: gr, first: 'tmix', rows: ['sugar', 'boil', 'froth'],
       init: () => ({ coffee: 0, sugar: 0, water: 0, act: null, heat: 0.3, rise: 0, lifts: [], depth: -0.6, dx: 0, held: false, tilt: 0, want: 0, cup: 0, froth: 1, flow: 0, wait: 0 }),
@@ -44,7 +45,7 @@ export function makeRigs(h) {
         const s = G().step, q = k();
         if (s === 'tmix' && !q.act) {
           const d = (x, y, z) => { const o = at(x, y, z); return Math.hypot(o.x - p.x, o.y - p.y); }, c = [['coffee', d(104, 14, -14)], ['sugar', d(136, 12, -42)], ['water', d(166, 18, -20)]].sort((a, b) => a[1] - b[1])[0];
-          if (c[1] > 34) return; if (c[0] === 'water' && !q.coffee) { pop(RIG.turk.first, VW / 2, 62, '#ff9c7a', 13); return; } if (c[0] === 'coffee' && q.coffee) return; if (c[0] === 'sugar' && q.sugar >= 2) { pop(RIG.turk.full, VW / 2, 62); return; }
+          if (c[1] > 34) return; if (c[0] === 'water' && !q.coffee) { pop(RIG.turk.first, VW / 2, 62, '#ff9c7a', 13); return; } if (c[0] === 'coffee' && q.coffee) return;
           q.act = { kind: c[0], t: 0 }; hit(c[0] === 'water' ? 'glass' : 'metal', c[0] === 'water' ? 1900 : 2100, 0.05);
         }
         if (s === 'sand' && q.lifts.length < 3) { q.held = true; q.x0 = p.x - q.dx * 4; }
@@ -63,7 +64,7 @@ export function makeRigs(h) {
           const a = q.act, was = a.t; a.t += dt * (a.kind === 'water' ? 0.75 : 1.5); const px = X + MIX.x, pz = Z + MIX.z;
           if (a.kind !== 'water' && a.t > 0.45 && a.t < 0.8) { if (every('gr', 0.02)) drops.add(px + Math.random() * 6 - 3, 56, pz + Math.random() * 6 - 3, 0, 0, 0, a.kind === 'sugar' ? 0.7 : 0.9, a.kind === 'sugar' ? '#fff8ea' : '#4a2814', 20); if (every('gs', 0.03)) bean(0.1); }
           if (a.kind === 'water' && a.t > 0.3 && a.t < 0.9) q.water = clamp(q.water + dt * 1.3);
-          if (was < 1 && a.t >= 1) { if (a.kind === 'water') { q.water = 1; q.act = null; const d = q.sugar - h.order().sugar; G().off = Math.sign(d); mark('sugar', d ? 0 : 2, RIG.turk.sugar[q.sugar]); go('sand'); q.depth = -0.6; } else { q[a.kind]++; q.act = null; if (a.kind === 'sugar') pop(RIG.turk.sugar[q.sugar], VW / 2, 62); } }
+          if (was < 1 && a.t >= 1) { if (a.kind === 'water') { q.water = 1; q.act = null; const o = h.order(), d = o.more && q.sugar >= o.sugar ? 0 : q.sugar - o.sugar; G().off = Math.sign(d); mark('sugar', d ? 0 : 2, spoons(q.sugar)); go('sand'); q.depth = -0.6; } else { q[a.kind]++; q.act = null; if (a.kind === 'sugar') pop(spoons(q.sugar), VW / 2, 62); } }
         }
         if (s === 'sand') {
           const t = q.held ? q.want : -0.6, was = q.depth; q.depth += (t - q.depth) * Math.min(1, dt * 9); q.dx += ((q.held ? q.wantX ?? 0 : q.dx * 0.9) - q.dx) * Math.min(1, dt * 10); if (was < 0 && q.depth >= 0) bean(0.35);
@@ -100,7 +101,7 @@ export function makeRigs(h) {
         ripples.forEach((r, i) => { r.position.x = q.dx * (0.7 - i * 0.2); r.visible = s !== 'tmix'; });
         /* 泡は熱で盛り上がり、上げるとしぼむ */
         foam.visible = !mixing && q.cup < 0.85; foam.position.y = 27 + q.rise * 11; const fr = clamp(0.92 + Math.max(0, q.rise - 0.5) * 0.5, 0, 1.18); foam.scale.set(fr, 0.16 + q.rise * 0.62 + Math.sin(t * 9) * 0.02 * q.rise, fr); foam.rotation.y = t * 0.15;
-        inside.visible = mixing && (q.coffee > 0 || q.sugar > 0); inside.position.y = 9 + q.coffee * 3 + q.sugar * 2 + q.water * 15; inside.scale.setScalar(1); inside.material.color.set(q.water > 0.1 ? '#5a3018' : q.sugar && !q.coffee ? '#fff6e6' : '#5a3018');
+        inside.visible = mixing && (q.coffee > 0 || q.sugar > 0); inside.position.y = 9 + q.coffee * 3 + Math.min(3, q.sugar) * 2 + q.water * 15; inside.scale.setScalar(1); inside.material.color.set(q.water > 0.1 ? '#5a3018' : q.sugar && !q.coffee ? '#fff6e6' : '#5a3018');
         /* 匙と水差し */
         const a = q.act; jug.position.copy(JUG); jug.rotation.z = 0; let wet = false;
         if (a && a.kind !== 'water') { const src = SRC[a.kind].position, m = THREE.MathUtils.smoothstep(a.t, 0.1, 0.42), r = THREE.MathUtils.smoothstep(a.t, 0.42, 0.55); spoon.visible = a.t < 0.95; spoon.position.set(mix(src.x, MIX.x, m), 22 + Math.sin(m * 1.57) * 38, mix(src.z, MIX.z, m)); spoon.rotation.x = r * 1.7; load.visible = r < 0.6; load.material.color.set(a.kind === 'sugar' ? '#fffaf0' : '#4a2814'); }

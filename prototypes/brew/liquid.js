@@ -6,10 +6,10 @@ const NOISE = `float h1(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758
   float fb(vec2 p){ return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15; }
   vec2 cell(vec2 p){ vec2 i=floor(p); float a=9., b=9.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(x,y), q=i+g+vec2(h1(i+g),h1(i+g+17.))-p; float d=length(q); if(d<a){b=a;a=d;} else b=min(b,d);} return vec2(a,b-a); }`;
 export function liquid(R, bottom, top) {
-  const u = { pl: { value: new THREE.Vector4(0, 1, 0, 0) }, R: { value: R }, t: { value: 0 }, hit: { value: new THREE.Vector3() }, amp: { value: 0 }, calm: { value: 0.1 }, foam: { value: 0 }, ext: { value: 0 }, span: { value: 60 }, thin: { value: new THREE.Color() }, deep: { value: new THREE.Color() }, inv: { value: new THREE.Matrix4() }, vp: { value: new THREE.Matrix4() } };
+  const u = { pl: { value: new THREE.Vector4(0, 1, 0, 0) }, R: { value: R }, t: { value: 0 }, hit: { value: new THREE.Vector3() }, amp: { value: 0 }, calm: { value: 0.1 }, white: { value: 0 }, foam: { value: 0 }, ext: { value: 0 }, span: { value: 60 }, thin: { value: new THREE.Color() }, deep: { value: new THREE.Color() }, inv: { value: new THREE.Matrix4() }, vp: { value: new THREE.Matrix4() } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide,
     vertexShader: 'varying vec3 w; varying vec3 n; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; n=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*p; }',
-    fragmentShader: `uniform vec4 pl; uniform float R,t,amp,calm,foam,ext,span; uniform vec3 hit,thin,deep; uniform mat4 inv,vp; varying vec3 w,n; ${NOISE}
+    fragmentShader: `uniform vec4 pl; uniform float R,t,amp,calm,white,foam,ext,span; uniform vec3 hit,thin,deep; uniform mat4 inv,vp; varying vec3 w,n; ${NOISE}
     float wave(vec2 p){ float d=length(p-hit.xz); return amp*sin(d*.95-t*17.)*exp(-d*.085)*.34 + amp*(ns(p*.35+t*3.)-.5)*.8 + calm*(ns(p*.09+vec2(t*.5,-t*.3))-.5)*1.6; }
     void main(){
       float over=dot(pl.xyz,w)-pl.w; if(over>0.) discard;
@@ -41,6 +41,7 @@ export function liquid(R, bottom, top) {
       float where=foam*smoothstep(.3,.04,edge+fb(p.xz*.12+t*.04)*.3)+amp*.8*smoothstep(6.,1.,length(p.xz-hit.xz));
       float bub=max(smoothstep(.02,.16,b.y)*.75+.25, 0.)*(.8+.35*smoothstep(.35,.05,b.x));
       vec3 fc=mix(vec3(.5,.27,.11),vec3(.78,.52,.27),smoothstep(.1,.45,b2.y))*bub;
+      fc=mix(fc,vec3(.96,.9,.78)*(.9+bub*.1),white);
       c=mix(c,fc,clamp(where,0.,1.)*step(.22,where+b2.y*.4));
       gl_FragColor=vec4(c,1.); vec4 cp=vp*vec4(p,1.); gl_FragDepth=clamp(cp.z/cp.w*.5+.5,0.,1.);
     }` });
