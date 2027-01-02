@@ -26,7 +26,8 @@ export function wake() {
     /* 豆が割れる音:数ミリ秒の破裂がいくつか重なる */
     const p = Array.from({ length: 3 }, () => [R() * 0.022, 0.4 + R() * 0.6, 260 + R() * 500]); let lp = 0;
     bufs['crack' + i] = make(0.05, (t) => { let v = 0; for (const [a, g, k] of p) if (t > a) v += g * Math.exp(-(t - a) * k); lp += (R() * 2 - 1 - lp) * 0.55; return lp * v; });
-    const f = 1500 + R() * 1400; bufs['tick' + i] = make(0.045, (t) => Math.sin(6.283 * f * t) * Math.exp(-t * 210) * 0.5 + (R() * 2 - 1) * Math.exp(-t * 900) * 0.6);
+    /* 乾いた豆が当たる音。音程を感じさせず、こもった短い雑音だけにする */
+    const k = 260 + R() * 260; let a = 0, b = 0; bufs['tick' + i] = make(0.03, (t) => { const n = R() * 2 - 1; a += (n - a) * 0.38; b += (a - b) * 0.06; return (a - b) * Math.exp(-t * k) * Math.min(1, t * 4000) * 1.6; });
   }
   loop('mesh', white, [filt('bandpass', 700, 1.1), filt('peaking', 2600, 3, 5)]);
   loop('squash', rumble, [filt('lowpass', 420)]);

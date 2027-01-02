@@ -16,14 +16,14 @@ const HINT = {
   bean: '客の好みに合う豆の瓶をタッチ',
   mill: '調節ねじで粗さを決めて、ハンドルをぐるぐる回す。一定の調子で回すと香りが立つ',
   pour: '湯は少しずつ冷めていく。金色の所で、粉を指で押さえて湯をかける。全体をぬらして、真鍮の輪まで',
-  press: '砂時計が金色の頃合いになったら、つまみを下へゆっくり押す。底に近いほど重くなる',
-  serve: 'マグに注いで、できあがり',
+  press: '砂時計が金色の頃合いになったら、ボタンを押す',
+  serve: '画面を下へなぞるとプレスが傾く。マグの青い線まで注いで、指をはなす',
   end: '',
 };
 const SAY = {
   good: { bald: '……うむ。この一瞬は、残しておきたい。', yuno: 'これよ。黙って飲ませて。', theo: 'うわ、おいしい。種の人も本望ですよ。' },
   ok: { bald: '悪くない。次の瞬間の私もそう言うだろう。', yuno: 'いただけるわ。', theo: 'いいですね。ほっとします。' },
-  mud: { bald: '味はいい。だが、粉が舞っておるな。', yuno: '舌に砂が残るわ。慌てたでしょう。', theo: 'ちょっと粉っぽいかも。' },
+  fill: { bald: '味はいい。だが、量が半端だな。', yuno: '味はいいのに。注ぎ方が惜しいわ。', theo: 'おいしいです。量はちょっと変ですけど。' },
   bean: { bald: '頼んだ豆と違うようだな。', yuno: '豆が違うわ。畏れ多いことに。', theo: 'この豆じゃない気がします。' },
   strong: { bald: '重いな。引き止めすぎだ。', yuno: '濃いわ。引き際というものがあるの。', theo: 'ちょっと濃いです。' },
   weak: { bald: '薄い。急ぎすぎたな。', yuno: '薄いわ。急いだのね。', theo: 'もう少し濃くてもよかったです。' },
@@ -33,7 +33,7 @@ const SAY = {
 
 /* ── 音 ── */
 let T = 0;
-const strike = hit;
+const strike = hit; // 下の選択処理では hit を番号に使うため
 const chime = (n = 3) => [1175, 1480, 1760, 2349].slice(0, n).forEach((f, i) => hit('bell', f, 0.03, i * 0.09));
 const gate = {}; const every = (k, s) => (T - (gate[k] ?? -9) > s ? ((gate[k] = T), true) : false);
 const buzz = (n) => navigator.vibrate?.(n);
@@ -48,7 +48,7 @@ const order = () => ORDERS[oi];
 
 function face(expr, hold = 0) { const f = $('face').getContext('2d'); f.clearRect(0, 0, 48, 48); f.drawImage(drawGuest(order().id, expr), 24, 8, 48, 48, 0, 0, 48, 48); faceTimer = hold; }
 function start() {
-  G = { step: 'bean', time: 0, hover: -1, bean: null, beanT: 0, grind: 1, angle: 0.6, aim: 0.6, crank: 0, ground: 0, rot: 0, rotT: 0, turns: 0, nice: 0, hotTurns: 0, temp: 1, tempAt: null, pouring: false, px: null, pz: 0, water: 0, idle: 0, steep: 0, timeAt: null, lid: 0, plunge: 0, v: 0, moved: 0, over: 0, pot: null, tilt: 0, tiltT: 0, flow: 0, mug: 0, mud: 0, marks: {} };
+  G = { step: 'bean', time: 0, hover: -1, bean: null, beanT: 0, grind: 1, angle: 0.6, aim: 0.6, crank: 0, ground: 0, rot: 0, rotT: 0, turns: 0, nice: 0, hotTurns: 0, temp: 1, tempAt: null, pouring: false, px: null, pz: 0, water: 0, idle: 0, steep: 0, timeAt: null, lid: 0, plunge: 0, v: 0, pot: null, tilt: 0, tiltT: 0, flow: 0, mug: 0, marks: {} };
   for (const c of CLUMPS) c.wet = 0;
   $('card').hidden = true; pops = []; puffs = [];
   $('words').innerHTML = `<small>${order().who} ${'★'.repeat(best[oi] || 0)}</small><br>「${order().o}」`;
@@ -58,6 +58,7 @@ function controls() {
   $('hint').textContent = HINT[G.step]; const box = $('controls'); box.innerHTML = '';
   const add = (label, fn, on) => { const b = document.createElement('button'); b.textContent = label; if (on !== undefined) b.setAttribute('aria-pressed', on); b.onclick = () => { wake(); fn(); }; box.append(b); };
   if (G.step === 'mill' && G.turns < 0.05) NAMES.grind.forEach((n, i) => add(n, () => { G.grind = i; hit('metal', 2300 + i * 260, 0.05); controls(); }, G.grind === i));
+  if (G.step === 'press' && G.lid >= 1 && G.timeAt === null) add('押して抽出する', () => { if (G.timeAt !== null) return; G.timeAt = third(G.steep); const ok = G.timeAt === order().time; pop(ok ? 'ちょうどいい' : NAMES.time[G.timeAt], VW / 2, 62, ok ? '#ffe27a' : '#fff1b0', 15); if (ok) { chime(2); buzz(20); } $('controls').innerHTML = ''; });
   if (G.step === 'end') { add('もう一度', start); add('次の客', () => { oi = (oi + 1) % ORDERS.length; start(); }); }
 }
 function go(step) { G.step = step; G.time = 0; ptr = null; G.pouring = false; controls(); }
@@ -67,7 +68,6 @@ function mark(key, n, label) {
   G.marks[key] = n; pop(`${label} ${['△', '○', '◎'][n]}`, VW / 2, 62, ['#ff9c7a', '#fff1b0', '#ffe27a'][n], n === 2 ? 17 : 14);
   if (n === 2) { chime(3); stop = 0.1; buzz(20); face('smile', 1.4); for (let i = 0; i < 16; i++) puffs.push({ x: VW / 2, y: 58, vx: Math.cos(i * 0.4) * 55, vy: Math.sin(i * 0.4) * 55, l: 0.5, c: 'spark' }); } else if (n === 1) hit('bell', 1175, 0.03); else { hit('wood', 170, 0.16); face('surprise', 1.2); }
 }
-const mudded = (x, y) => { if (every('mudpop', 0.7)) { pop('粉が舞った!', x, y, '#ff9c7a', 12); face('surprise', 1); buzz(15); } shake = 0.1; };
 
 /* ── 指 ── */
 const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * VW, y: ((e.clientY - r.top) / r.height) * VH }; };
@@ -77,14 +77,13 @@ cv.addEventListener('pointerdown', (e) => {
   wake(); cv.setPointerCapture(e.pointerId); const p = pos(e); ptr = { ...p, last: null, y0: p.y };
   if (G.step === 'bean' && G.bean === null) {
     let hit = -1, bd = 34; JARS.forEach((j, i) => { const q = project(j.position.x, 32, j.position.z), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; hit = i; } });
-    if (hit >= 0) { G.bean = hit; strike('glass', 2100 + hit * 130, 0.05); strike('wood', 420, 0.08, 0.05); controls(); }
+    if (hit >= 0) { G.bean = hit; strike('wood', 260, 0.08); controls(); }
   }
   if (G.step === 'mill') { G.aim = millAngle(p); ptr.last = G.aim; if (G.rot === 0) G.rotT = T; }
-  if (G.step === 'press') ptr.last = p.y;
   drag(p);
 });
 cv.addEventListener('pointermove', (e) => { if (ptr) drag(pos(e)); });
-for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ptr = null; G.pouring = false; });
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ptr = null; G.pouring = false; if (G.step === 'serve') G.tiltT = 0; });
 function drag(p) {
   ptr.x = p.x; ptr.y = p.y;
   if (G.step === 'mill' && ptr.last !== null && G.ground < 1) {
@@ -97,15 +96,13 @@ function drag(p) {
     if (G.ground >= 1) { mark('mill', G.nice >= 4 && !G.hotTurns ? 2 : G.nice >= 2 ? 1 : 0, '挽き'); G.time = 0; }
   }
   if (G.step === 'pour') { const [dx, dz, d] = potPoint(p); G.px = PRESS.x + dx; G.pz = PRESS.z + dz; if (!G.pouring && d < 46 && G.time > 0.5 && !G.done) { G.pouring = true; if (G.tempAt === null) { G.tempAt = 2 - third(G.temp); } } }
-  if (G.step === 'press' && G.lid >= 1 && ptr.last !== null) { const dy = p.y - ptr.last; ptr.last = p.y; if (dy > 0 && G.plunge < 1) { if (G.timeAt === null) G.timeAt = third(G.steep); const k = dy * 0.0169; G.plunge = Math.min(1, G.plunge + k); G.moved += k; } }
+  if (G.step === 'serve' && !G.done) { const d = Math.max(0, p.y - ptr.y0); G.tiltT = d < 14 ? (d / 14) * 0.62 : Math.min(1.45, 0.62 + ((d - 14) / 90) * 0.83); }
 }
-/* 押してよい速さ。深いほど、細かいほど遅くする */
-const limit = () => 0.85 - G.plunge * 0.4 - G.grind * 0.07;
 
 /* ── 進行 ── */
 function update(dt) {
   G.time += dt; if (faceTimer > 0 && (faceTimer -= dt) <= 0) face('normal');
-  if (G.step === 'bean' && G.bean !== null) { const was = G.beanT; G.beanT += dt * 0.46; const at = (k) => was < k && G.beanT >= k; if (at(0.15)) hit('wood', 300, 0.09); if (at(0.89)) { hit('wood', 210, 0.12); hit('glass', 1700, 0.02); } if (at(0.98)) { hit('wood', 420, 0.1); hit('glass', 2300, 0.03); } if (G.beanT > 0.44 && G.beanT < 0.84) for (let n = 0; n < 2; n++) if (Math.random() < dt * 42) { bean(0.5); if (Math.random() < 0.25) hit('metal', 1500 + Math.random() * 900, 0.012); } if (G.beanT >= 1) { G.beanT = 1; go('mill'); } }
+  if (G.step === 'bean' && G.bean !== null) { const was = G.beanT; G.beanT += dt * 0.46; const at = (k) => was < k && G.beanT >= k; if (at(0.15)) hit('wood', 300, 0.09); if (at(0.89)) { hit('wood', 210, 0.12); } if (at(0.98)) { hit('wood', 300, 0.1); } if (G.beanT > 0.44 && G.beanT < 0.84) { G.rattle = (G.rattle || 0) + dt * 75; while (G.rattle > 1) { G.rattle -= 0.4 + Math.random() * 1.2; bean(0.3 + Math.random() * 0.3); } } if (G.beanT >= 1) { G.beanT = 1; go('mill'); } }
   if (G.step === 'mill') { let d = G.aim - G.angle; d = Math.atan2(Math.sin(d), Math.cos(d)); G.angle += d * 0.6; if (G.ground >= 1 && G.time > 1.1) go('pour'); }
   if (G.step === 'pour') {
     if (G.time > 0.9 && G.tempAt === null) G.temp = Math.max(0, G.temp - dt * 0.13);
@@ -114,34 +111,37 @@ function update(dt) {
     else if (every('kst', 0.1 + (1 - G.temp) * 0.3)) steam(2, 50, -62);
   }
   if (G.step === 'press') {
-    if (G.lid < 1) { G.lid = Math.min(1, G.lid + dt * 2.2); if (G.lid >= 1) { G.steep = 0; hit('metal', 1250, 0.07); hit('glass', 2450, 0.04, 0.015); } }
+    if (G.lid < 1) { G.lid = Math.min(1, G.lid + dt * 2.2); if (G.lid >= 1) { G.steep = 0; controls(); hit('metal', 1250, 0.07); hit('glass', 2450, 0.04, 0.015); } }
     if (G.lid >= 1 && G.timeAt === null) { G.steep = Math.min(1, G.steep + dt * 0.11); if (every('sst', 0.3)) steam(PRESS.x, 100, PRESS.z); }
-    G.v += (G.moved / dt - G.v) * Math.min(1, dt * 9); G.moved = 0;
-    if (G.v > limit() && G.plunge < 1) { G.over += dt; G.mud += dt * 1.1; mudded(VW / 2, 120); }
-    if (G.plunge >= 1 && !G.done) { G.done = true; G.time = 0; hit('wood', 130, 0.2); hit('glass', 1900, 0.03, 0.01); mark('press', G.over < 0.08 ? 2 : G.over < 0.45 ? 1 : 0, '押し'); } if (G.done && G.time > 1) { G.done = false; G.pot = 6 + G.water * (PRESS.line - 6); go('serve'); }
+    /* 重みをかけて、ゆっくり沈む。底に近いほど鈍る */
+    G.v = G.timeAt !== null && G.plunge < 1 ? 0.72 - G.plunge * 0.28 : 0; G.plunge = Math.min(1, G.plunge + G.v * dt);
+    if (G.plunge >= 1 && !G.done) { G.done = true; G.time = 0; hit('wood', 130, 0.2); hit('glass', 1900, 0.02, 0.01); } if (G.done && G.time > 0.5) { G.done = false; G.pot = 6 + G.water * (PRESS.line - 6); go('serve'); }
   }
-  /* 注ぐのは見せるだけ。流れが弱ければ少しずつ傾ける */
+  /* 傾きは指のまま。口を越えた分だけ流れ、指をはなすと起きて止まる */
   if (G.step === 'serve') {
-    if (!G.done) G.tiltT = G.tilt < 0.6 ? 0.66 : Math.min(1.45, G.tiltT + (G.flow < 0.85 ? dt * 0.55 : 0));
-    G.tilt += (G.tiltT - G.tilt) * Math.min(1, dt * 7); G.flow = G.tilt > 0.5 ? clamp(tiltPose(G.tilt, G.pot).over / 7) : 0;
-    if (G.done) { G.idle += dt; if (G.idle > 0.7) { hit('china', 1350, 0.09); hit('wood', 210, 0.14); finish(); } }
-    if (G.flow > 0.02) { G.mug += G.flow * dt * 0.55; G.pot -= G.flow * dt * 16; if (every('svs', 0.15)) steam(MUG.x, 56, MUG.z); }
-    if (!G.done && G.mug >= 0.76) { G.done = true; G.tiltT = 0; G.idle = 0; }
+    if (G.done || G.mug > 1.02) G.tiltT = 0;
+    G.tilt += (G.tiltT - G.tilt) * Math.min(1, dt * (G.tiltT < G.tilt ? 10 : 12)); G.flow = G.tilt > 0.5 ? clamp(tiltPose(G.tilt, G.pot).over / 7) : 0;
+    if (G.flow > 0.02) { G.idle = 0; G.mug += G.flow * dt * 0.42; G.pot -= G.flow * dt * 12.2; if (every('svs', 0.15)) steam(MUG.x, 56, MUG.z); }
+    else if (G.mug > 0) {
+      G.idle += dt; if (G.mug < 0.55 && !ptr && every('more', 2)) pop('もう少し', VW / 2, 60);
+      if (!G.done && G.mug >= 0.55 && !ptr && G.idle > 0.35) { G.done = true; G.idle = 0; const e = Math.abs(G.mug - MUG.line); mark('serve', e < 0.045 ? 2 : e < 0.11 ? 1 : 0, e < 0.045 ? 'ぴたり' : G.mug > MUG.line ? '多め' : '少なめ'); }
+      if (G.done && G.idle > 1) { hit('china', 1350, 0.07); hit('wood', 210, 0.14); finish(); }
+    }
   }
   if (G.step === 'end' && every('est', 0.25)) steam(MUG.x, 56, MUG.z);
 }
 function steam(x, y, z) { const q = project(x + Math.random() * 16 - 8, y, z); puffs.push({ x: q.x, y: q.y, vx: Math.random() * 6 - 3, vy: -14, l: 1.3, c: 'steam' }); }
 function finish() {
   const o = order(), got = { bean: G.bean, grind: G.grind, temp: G.tempAt, time: G.timeAt }, keys = Object.keys(got), m = G.marks;
-  const miss = keys.filter((k) => got[k] !== o[k]), taste = keys.reduce((a, k) => a + Math.max(0, 14 - Math.abs(got[k] - o[k]) * 9), 0), skill = ['mill', 'pour', 'press'].reduce((a, k) => a + [4, 10, 15][m[k] ?? 0], 0);
-  const total = Math.max(0, Math.round(Math.min(100, taste + skill - 1 - Math.min(10, G.mud * 8) + 0))), stars = total >= 88 ? 3 : total >= 68 ? 2 : total >= 45 ? 1 : 0;
+  const miss = keys.filter((k) => got[k] !== o[k]), taste = keys.reduce((a, k) => a + Math.max(0, 14 - Math.abs(got[k] - o[k]) * 9), 0), skill = ['mill', 'pour', 'serve'].reduce((a, k) => a + [4, 10, 15][m[k] ?? 0], 0);
+  const total = Math.max(0, Math.round(Math.min(100, taste + skill - 1))), stars = total >= 88 ? 3 : total >= 68 ? 2 : total >= 45 ? 1 : 0;
   const body = got.grind - o.grind + got.time - o.time;
-  const key = stars === 3 ? 'good' : got.bean !== o.bean ? 'bean' : body > 0 ? 'strong' : body < 0 ? 'weak' : got.temp < o.temp ? 'hot' : got.temp > o.temp ? 'cold' : G.mud > 0.3 ? 'mud' : 'ok';
+  const key = stars === 3 ? 'good' : got.bean !== o.bean ? 'bean' : body > 0 ? 'strong' : body < 0 ? 'weak' : got.temp < o.temp ? 'hot' : got.temp > o.temp ? 'cold' : m.serve === 0 ? 'fill' : 'ok';
   best[oi] = Math.max(best[oi] || 0, stars); try { localStorage.setItem('hand', JSON.stringify(best)); } catch { /* 保存できなくても遊べる */ }
   const expr = stars >= 2 ? 'smile' : key === 'ok' ? 'normal' : 'surprise';
   setGuest(drawGuest(o.id, expr)); face(expr); G.step = 'end'; moveCamera('end', 0, true); controls(); if (stars === 3) chime(4);
-  const row = (a, b) => `<li>${a}<i>${b}</i></li>`, sk = { mill: '挽き', pour: '湯', press: '押し' };
-  $('card').innerHTML = `<strong>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</strong> ${total}点<br>${o.who}「${SAY[key][o.id]}」<ul>${keys.map((k, i) => row(`${LABEL[k]}:${NAMES[k][got[k]]}`, got[k] === o[k] ? '○' : `→${NAMES[k][o[k]]}`) + (Object.keys(sk)[i] ? row(sk[Object.keys(sk)[i]], ['△', '○', '◎'][m[Object.keys(sk)[i]] ?? 0]) : row('雑味', G.mud > 0.3 ? 'あり' : 'なし'))).join('')}</ul>`;
+  const row = (a, b) => `<li>${a}<i>${b}</i></li>`, sk = { mill: '挽き', pour: '湯', serve: '注ぎ' };
+  $('card').innerHTML = `<strong>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</strong> ${total}点<br>${o.who}「${SAY[key][o.id]}」<ul>${keys.map((k, i) => row(`${LABEL[k]}:${NAMES[k][got[k]]}`, got[k] === o[k] ? '○' : `→${NAMES[k][o[k]]}`) + (Object.keys(sk)[i] ? row(sk[Object.keys(sk)[i]], ['△', '○', '◎'][m[Object.keys(sk)[i]] ?? 0]) : '')).join('')}</ul>`;
   $('card').hidden = false;
 }
 
@@ -163,7 +163,7 @@ function overlay() {
   }
   if (s === 'pour') { dial(36, 42, 1 - G.temp, NAMES.temp, order().temp, '湯の熱さ'); const q = project(PRESS.x - 32, PRESS.line, PRESS.z); txt('ここまで ▶', q.x - 2, q.y + 3, '#f0c46a', 9, 'right'); if (!G.water && G.tempAt === null && third(1 - G.temp) === order().temp && G.time > 0.9) txt('いまだ', 36, 66, '#ffe27a', 12); }
   if (s === 'press' && G.lid >= 1 && G.timeAt === null) { dial(36, 42, G.steep, NAMES.time, order().time, '浸す時間'); if (third(G.steep) === order().time) txt('いまだ', 36, 66, '#ffe27a', 12); }
-  if (s === 'press') { const x = 168, y = 56, h = 110, m = 1.3, l = limit(); g.fillStyle = '#1c0d07d9'; g.fillRect(x - 3, y - 3, 14, h + 6); g.fillStyle = '#b04a34'; g.fillRect(x, y, 8, h * (1 - l / m)); g.fillStyle = '#86b65e'; g.fillRect(x, y + h * (1 - l / m), 8, (h * l) / m); g.fillStyle = '#fff'; g.fillRect(x - 5, y + h * (1 - clamp(G.v / m)) - 1, 18, 2.6); txt('速さ', x + 4, y + h + 14, '#efe4c8', 9); if (G.lid >= 1 && G.plunge < 0.04 && third(G.steep) === order().time) txt('↓', 96, 48 + Math.sin(T * 6) * 3, '#fff1b0', 20); }
+  if (s === 'serve' && G.mug < 0.03 && !ptr) { txt('↓ なぞって傾ける', 96, 200 + Math.sin(T * 5) * 2, '#fff1b0', 12); }
 }
 let prev = performance.now();
 function frame(now) {
@@ -179,5 +179,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 events.drip = () => bubble(900 + Math.random() * 700, 0.06);
-window.dev = { sndState, get G() { return G; }, get T() { return T; }, order, limit, project, MILL, PRESS, MUG, set oi(v) { oi = v; }, start };
+window.dev = { sndState, get G() { return G; }, get T() { return T; }, order, project, MILL, PRESS, MUG, set oi(v) { oi = v; }, start };
 start(); requestAnimationFrame((t) => { prev = t; frame(t); });
