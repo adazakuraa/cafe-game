@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>珈琲を淹れる 5案</title>
-<meta name="claude:search" content="喫茶店で珈琲を淹れるミニゲームの試作を5つ遊び比べるページ。サイフォン、ペーパードリップ、ネル、フレンチプレス、水出しの5案で、豆を選び、挽き、湯を注ぎ、抽出して客の注文に合わせる。メニューはプレーン、カフェオレ、ウインナー、アイス、ロワイヤルの立体で描いたゲーム。">
+<meta name="claude:search" content="喫茶店で珈琲を淹れるミニゲームの試作を5つ遊び比べるページ。サイフォン、ペーパードリップ、ネル、フレンチプレス、水出しの5案で、豆を選び、挽き、湯を注ぎ、抽出して客の注文に合わせる。メニューはプレーン、カフェオレ、ウインナー、アイス、ロワイヤルのドット絵寄りの絵で描いたゲーム。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{--ink:#2c1e18;--paper:#efe4c8;--wood:#33201a;--brass:#c39447}
@@ -49,7 +49,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 <div class="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="c" width="768" height="800" aria-label="淹れる手元"></canvas><div id="result" hidden></div></div>
 <p id="hint" aria-live="polite"></p>
 <button id="act"></button>
-<div class="sub"><button id="retry">最初から</button><button id="next">次のメニュー</button><button id="sound" aria-pressed="true">音 あり</button></div>
+<div class="sub"><button id="retry">最初から</button><button id="next">次のメニュー</button><button id="sound" aria-pressed="true">音 あり</button><button id="look">絵:ドット</button></div>
 <section class="about" id="about"></section>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
@@ -291,6 +291,7 @@ cv.addEventListener('pointerdown',e=>{wake();down=true;cv.setPointerCapture(e.po
 cv.addEventListener('pointermove',e=>{if(down)call('move',pos(e),true)});
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>{if(down){down=false;call('up')}});
 $('retry').onclick=start;$('next').onclick=()=>{mi=(mi+1)%5;turn=0;start()};
+let dotty=true;$('look').onclick=e=>{dotty=!dotty;window.stage?.setDots(dotty);e.target.textContent=dotty?'絵:ドット':'絵:なめらか'};
 $('sound').onclick=e=>{soundOn=!soundOn;e.target.textContent=soundOn?'音 あり':'音 なし';e.target.setAttribute('aria-pressed',soundOn)};
 let prev=performance.now();
 function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;const s=S.steps[S.i];

@@ -1,39 +1,39 @@
-/* 淹れる手元を立体で描く。座標はゲーム側と同じ 192×200(左上が原点)。
+/* 淹れる手元を描く。形は立体で作り、仕上げで平らな絵(輪郭線+少ない色の段)にする。座標はゲーム側と同じ 192×200(左上が原点)。
    毎フレーム begin() → use(種類, 名前, 値) → end() の順に呼ぶ。呼ばれなかった物は隠す。 */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const canvas = document.getElementById('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.BasicShadowMap;
 
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.45;
+scene.environmentIntensity = 0.22;
 
 /* 見下ろしつつ、z=0 の面は画面の座標とぴったり重なるレンズシフト */
-const D = 451, H = 150, near = 50;
+const D = 451, H = 82, near = 50;
 const camera = new THREE.PerspectiveCamera();
 camera.position.set(0, H, D);
 const k = near / D;
 camera.projectionMatrix.makePerspective(-96 * k, 96 * k, (100 - H) * k, (-100 - H) * k, near, 2000);
 camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-const key = new THREE.DirectionalLight(0xffd7a0, 2.4);
+const key = new THREE.DirectionalLight(0xffd7a0, 1.5);
 key.position.set(-90, 160, 130);
 key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024);
 Object.assign(key.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, far: 500 });
 key.shadow.radius = 5;
 key.shadow.bias = -0.001;
-const rim = new THREE.DirectionalLight(0x8fb0ff, 1.1);
+const rim = new THREE.DirectionalLight(0x8fb0ff, 0.5);
 rim.position.set(120, 60, -40);
 const warm = new THREE.PointLight(0xff8a30, 0, 180, 1.6);
-scene.add(key, rim, warm, new THREE.HemisphereLight(0xffe6c4, 0x22120c, 0.5));
+scene.add(key, rim, warm, new THREE.HemisphereLight(0xffe6c4, 0x4a2c20, 1.5));
 
 const W = (x, y, z = 0) => new THREE.Vector3(x - 96, 100 - y, z);
 const TABLE = 152;
@@ -118,7 +118,7 @@ function backdrop(night) {
   if (before !== wallNight) { soft.getContext('2d').drawImage(wallCanvas, 0, 0, 384, 384); softTex.needsUpdate = true; }
 }
 
-const table = new THREE.Mesh(new THREE.PlaneGeometry(420, 260), new THREE.MeshPhysicalMaterial({ map: woodTex, color: 0x9a7a6a, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.25, envMapIntensity: 0.35 }));
+const table = new THREE.Mesh(new THREE.PlaneGeometry(420, 260), new THREE.MeshPhysicalMaterial({ map: woodTex, color: 0x9a7a6a, roughness: 0.85, envMapIntensity: 0.2 }));
 table.rotation.x = -Math.PI / 2;
 table.position.set(0, 100 - TABLE - 0.2, 15);
 table.receiveShadow = true;
@@ -126,7 +126,7 @@ scene.add(table);
 
 /* ── 素材 ── */
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, ...o });
-const china = new THREE.MeshPhysicalMaterial({ color: 0xf3ecdc, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
+const china = new THREE.MeshPhysicalMaterial({ color: 0xf3ecdc, roughness: 0.5, side: THREE.DoubleSide });
 const gold = std(0xd9a94e, { metalness: 1, roughness: 0.25 });
 const brass = std(0xb98a3e, { metalness: 1, roughness: 0.34 });
 const steel = std(0xd5dbe0, { metalness: 1, roughness: 0.2 });
@@ -232,7 +232,7 @@ const MAKE = {
   jar(i) {
     const prof = [[0, 0], [20, 0], [22, 3], [22, 48], [17, 55], [17, 60]];
     seed = 20 + i;
-    const b = beans(230, () => { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * 17.5; return [Math.cos(a) * d, 4 + rnd() * 38, Math.sin(a) * d, 4.2]; }, ROAST[i]);
+    const b = beans(150, () => { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * 17.5; return [Math.cos(a) * d, 4 + rnd() * 38, Math.sin(a) * d, 5]; }, ROAST[i]);
     const plate = mesh(new THREE.BoxGeometry(30, 8, 1), brass, 0, 20, 22.6);
     return group(b, lathe(prof, glassMat), cyl(18.5, 18.5, 7, darkWood, 0, 63, 0), ring(18, 1, brass, 60), plate);
   },
@@ -468,7 +468,40 @@ const MAKE = {
 };
 
 const pool = new Map(), used = new Set();
+/* 仕上げ:低めの解像度で描き、明るさを段にして、奥行きの切れ目に輪郭線を引く */
+const DOTS = { w: 288, h: 300 }, FINE = { w: 576, h: 600 };
+let size = DOTS;
+const target = new THREE.WebGLRenderTarget(size.w, size.h, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(size.w, size.h) });
+const post = new THREE.ShaderMaterial({
+  uniforms: { map: { value: target.texture }, depth: { value: target.depthTexture }, px: { value: new THREE.Vector2() } },
+  vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy,0.,1.); }',
+  fragmentShader: `uniform sampler2D map, depth; uniform vec2 px; varying vec2 u;
+    float z(vec2 p){ float d = texture2D(depth,p).x*2.-1.; return 2.*50.*2000./(2050.-d*1950.); }
+    void main(){
+      gl_FragColor = texture2D(map,u);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      vec3 c = gl_FragColor.rgb;
+      float l = max(dot(c,vec3(.299,.587,.114)),.001);
+      float n = l*9., q = (floor(n) + smoothstep(.4,.6,fract(n)))/9.;
+      c *= mix(1., max(q,.03)/l, .85);
+      float d = z(u);
+      float e = max(max(z(u+vec2(px.x,0.))-d, z(u-vec2(px.x,0.))-d), max(z(u+vec2(0.,px.y))-d, z(u-vec2(0.,px.y))-d));
+      c = mix(c, vec3(.11,.06,.05), smoothstep(5.,9.,e)*.85);
+      gl_FragColor = vec4(c,1.);
+    }`,
+});
+const postScene = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
+function resize() {
+  renderer.setSize(size.w, size.h, false);
+  target.setSize(size.w, size.h);
+  post.uniforms.px.value.set(1 / size.w, 1 / size.h);
+  canvas.style.imageRendering = size === DOTS ? 'pixelated' : 'auto';
+}
+resize();
+
 export const stage = {
+  setDots(on) { size = on ? DOTS : FINE; resize(); },
   begin(night = 0) { used.clear(); warm.intensity = 0; warm.color.set(0xff8a30); backdrop(night); },
   /* x,y は画面の座標。物の足元、または中心を置く */
   use(kind, id, p = {}) {
@@ -484,9 +517,10 @@ export const stage = {
   },
   end() {
     for (const [n, o] of pool) if (!used.has(n)) o.visible = false;
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (canvas.width !== Math.floor(w * renderer.getPixelRatio())) renderer.setSize(w, h, false);
+    renderer.setRenderTarget(target);
     renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, camera);
   },
 };
 window.stage = stage;
