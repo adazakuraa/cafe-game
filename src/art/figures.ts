@@ -19,7 +19,7 @@ function yuno(p: Pixels, e: Expr): void {
   p.shape(poly(49, 15, 57, 17, 61, 23, 61, 45, 58, 44, 57, 30, 53, 23), HAIR);
   p.shape(ellipse(48, 12, 8, 7), HAIR);
   p.line(38, 5, 60, 19, GOLD[1]); p.line(38, 6, 60, 20, GOLD[0]); p.shape(ellipse(38, 5, 2, 2), GOLD);
-  face(p, e, SKIN, '#2b2033', '#9a3c4a');
+  face(p, e, SKIN, '#2b2033', '#9a3c4a', { eye: ['lidded', 5, 0, 1, 0], brow: [6, -1, 1, 1, 4], nose: ['line', 5], mouth: [6, 0, 1] });
   p.dot(36, 41, GOLD[2]); p.dot(36, 42, GOLD[1]); p.dot(60, 41, GOLD[2]); p.dot(60, 42, GOLD[1]);
   p.shape(poly(22, 64, 30, 70, 32, 88, 42, 96, 36, 106, 20, 96, 16, 80), COLLAR);
   p.shape(poly(74, 64, 66, 70, 64, 88, 54, 96, 60, 106, 76, 96, 80, 80), COLLAR);
@@ -33,12 +33,12 @@ function theo(p: Pixels, e: Expr): void {
   const COAT: Ramp = ['#354425', '#566b37', '#7d934f'];
   const LEATHER: Ramp = ['#4a2c18', '#744728', '#a06c40'];
   p.shape(ellipse(71, 84, 16, 22), LEATHER);
-  p.shape(poly(38, 52, 58, 52, 72, 60, 76, 90, 78, 128, 18, 128, 20, 90, 24, 60), COAT);
+  p.shape(poly(40, 50, 56, 50, 63, 54, 68, 58, 70, 66, 66, 92, 68, 128, 28, 128, 30, 92, 26, 66, 28, 58, 33, 54), COAT); // 細身
   p.line(48, 68, 48, 127, COAT[0]); p.line(49, 68, 49, 127, COAT[2]);
   for (const y of [78, 90]) p.shape(ellipse(52, y, 1.8, 1.8), LEATHER);
   head(p, SKIN);
   p.shape(poly(40, 50, 48, 62, 56, 50, 62, 56, 52, 70, 48, 64, 44, 70, 34, 56), ['#b9a98a', '#e4d8bc', '#f7efdb']);
-  face(p, e, SKIN, '#5a3018', '#9a4844');
+  face(p, e, SKIN, '#5a3018', '#9a4844', { eye: ['round', 4, 1, 0, 0], brow: [5, -2, 2, 1, 6], nose: ['button', 3], mouth: [8, 1, 0] });
   const curls: [number, number, number][] = [[37, 22, 6], [41, 16, 7], [49, 13, 8], [57, 17, 7], [61, 24, 6], [35, 29, 4], [62, 31, 4], [45, 20, 5], [54, 21, 5]];
   for (const [x, y, r] of curls) p.shape(ellipse(x, y, r, r), HAIR);
   p.shape(poly(56, 8, 63, 2, 72, 2, 69, 8, 61, 11), ['#4d6b2a', '#769b3e', '#a7c766']);
@@ -67,16 +67,17 @@ function bald(p: Pixels, e: Expr): void {
   const GREY: Ramp = ['#8d8a88', '#c3c0ba', '#ebe8df'];
   const COAT: Ramp = ['#1b2a40', '#30486a', '#4e6d92'];
   const CAP: Ramp = ['#27211f', '#453b36', '#675a50'];
-  p.shape(poly(36, 52, 60, 52, 78, 60, 82, 90, 82, 128, 14, 128, 14, 90, 18, 60), COAT);
-  head(p, SKIN_OLD);
+  p.shape(poly(36, 52, 60, 52, 70, 55, 77, 60, 82, 68, 84, 90, 80, 128, 16, 128, 12, 90, 14, 68, 19, 60, 26, 55), COAT); // がっしりした老人
   p.shape(poly(39, 52, 57, 52, 48, 88), ['#b9ac90', '#ddd2b8', '#f2ead6']);
   p.shape(poly(40, 66, 48, 88, 56, 66, 58, 108, 38, 108), ['#4c2a22', '#754237', '#9c604f']);
   p.line(39, 53, 47, 88, COAT[2]); p.line(57, 53, 49, 88, COAT[0]);
   for (let x = 40; x <= 66; x++) p.dot(x, Math.round(82 + 9 * Math.sin(((x - 40) / 26) * Math.PI)), x % 2 ? GOLD[1] : GOLD[2]);
   p.shape(ellipse(68, 82, 4.5, 4.5), GOLD); p.shape(ellipse(68, 82, 2.5, 2.5), ['#d9ceb0', '#f3ecd8', '#fff'], GOLD[0]);
   p.line(68, 82, 68, 80, INK);
+  p.shift(4, () => {
+  head(p, SKIN_OLD);
   p.shape(poly(34, 24, 39, 24, 39, 40, 36, 38), GREY); p.shape(poly(57, 24, 62, 24, 60, 38, 57, 40), GREY);
-  face(p, e, SKIN_OLD, GREY[2], '#7a3b3b', 2);
+  face(p, e, SKIN_OLD, GREY[2], '#7a3b3b', { eye: ['droop', 4, 1, -1, 0], brow: [7, 2, 0, 3, 4], nose: ['hook', 7], mouth: [6, -1, 0] });
   p.line(38, 36, 40, 38, SKIN_OLD[0]); p.line(58, 36, 56, 38, SKIN_OLD[0]);
   p.shape(poly(48, 39, 43, 39, 39, 43, 38, 47, 44, 44, 48, 42, 52, 44, 58, 47, 57, 43, 53, 39), GREY);
   p.shape(poly(34, 24, 36, 13, 44, 9, 56, 10, 62, 16, 62, 24), CAP);
@@ -86,6 +87,7 @@ function bald(p: Pixels, e: Expr): void {
     p.dot(Math.round(53.5 + Math.cos(t) * 4.6), Math.round(33 + Math.sin(t) * 4.4), GOLD[1]);
   }
   p.line(58, 35, 61, 48, GOLD[0]); p.line(61, 48, 58, 58, GOLD[0]);
+  });
   p.shape(poly(18, 60, 29, 66, 29, 88, 41, 97, 35, 107, 17, 97, 12, 80), COAT);
   p.shape(poly(78, 60, 67, 66, 67, 88, 56, 97, 62, 107, 79, 97, 84, 80), COAT);
   hands(p, SKIN_OLD);

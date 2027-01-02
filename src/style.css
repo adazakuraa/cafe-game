@@ -37,3 +37,12 @@ button:focus-visible { outline: 3px solid #f0c46a; outline-offset: 2px; }
   .choices { gap: 6px; min-height: 94px; }
   .choices button { min-height: 44px; font-size: 14px; }
 }
+
+.toggle.pocket { left: auto; right: 8px; }
+.memo { margin: 0; padding: 4px 6px 4px 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.6; }
+.line small { display: block; margin-top: 4px; font: 500 12px 'Zen Kaku Gothic New', sans-serif; color: #7a5a30; }
+.choices button.told { border-color: var(--brass); background: #6a4222; }
+.choices.many { gap: 6px; }
+.choices.many button { min-height: 40px; padding: 4px 16px; font-size: 14px; }
+.roster button { position: relative; }
+.roster button:not([data-mark=''])::after { content: attr(data-mark); position: absolute; top: 2px; right: 2px; padding: 0 3px; border-radius: 3px; background: var(--brass); color: var(--ink); font-size: 10px; }

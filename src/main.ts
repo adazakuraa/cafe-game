@@ -13,12 +13,16 @@ const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
   <div class="stage">
     <canvas role="img"></canvas>
-    <button type="button" class="toggle" aria-expanded="false">見本</button>
+    <button type="button" class="toggle sample" aria-expanded="false">見本</button>
+    <button type="button" class="toggle pocket" aria-expanded="false">手帳</button>
   </div>
   <div class="panel" hidden>
     <div class="switch times" role="group" aria-label="時間帯"></div>
     <div class="switch looks" role="group" aria-label="見た目の比較"></div>
     <div class="roster" role="group" aria-label="客"></div>
+  </div>
+  <div class="panel notebook" hidden>
+    <ul class="memo"></ul>
   </div>
   <div class="talk">
     <div class="box" aria-live="polite"><div class="name"></div><p class="line"></p></div>
@@ -43,6 +47,18 @@ try {
 } catch {
   canvas.replaceWith(Object.assign(document.createElement('p'), { className: 'nogl', textContent: 'この端末では店内を表示できません(WebGLが必要です)。' }));
 }
+
+/** 手帳に書いた話(客ごと)と、済んだ出来事。端末に保存できれば続きから。 */
+const saved: { notes: GuestId[]; done: GuestId[] } = { notes: [], done: [] };
+try {
+  Object.assign(saved, JSON.parse(localStorage.getItem('cafe-sample') ?? '{}'));
+} catch { /* 保存できない場所では、開いている間だけ覚える */ }
+function remember(list: GuestId[], id: GuestId): void {
+  if (list.includes(id)) return;
+  list.push(id);
+  try { localStorage.setItem('cafe-sample', JSON.stringify(saved)); } catch { /* 同上 */ }
+}
+const ready = (id: GuestId) => !saved.done.includes(id) && saved.notes.includes(guests[id].event.need);
 
 /** 客の一覧。顔を押すと、その客がカウンターに座る。 */
 const ids: GuestId[] = ['yuno', 'theo', 'bald', ...(Object.keys(guests) as GuestId[]).filter((id) => !['yuno', 'theo', 'bald'].includes(id))];
@@ -77,17 +93,41 @@ function render(): void {
     button(times[id].label, id === state.time, () => { state.time = id; render(); })));
   $('.looks').replaceChildren(...(Object.keys(looks) as (keyof typeof looks)[]).map((id) =>
     button(looks[id], id === look, () => { look = id; render(); })));
-  for (const b of roster.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.id === state.guest));
-  $('.choices').replaceChildren(...node.choices.map(([label, next]) =>
-    button(label, null, () => { state.node = next; render(); })));
+  if (node.note) remember(saved.notes, state.guest);
+  if (node.finish) remember(saved.done, state.guest);
+  for (const b of roster.children) {
+    const id = (b as HTMLElement).dataset.id as GuestId;
+    b.setAttribute('aria-pressed', String(id === state.guest));
+    // 印: いま伝える話がある客と、出来事が済んだ客
+    (b as HTMLElement).dataset.mark = saved.done.includes(id) ? '済' : ready(id) ? '話' : '';
+  }
+  const choices = node.choices.filter((c) => !c.need || ready(state.guest));
+  $('.choices').replaceChildren(...choices.map((c) => {
+    const b = button(c.label, null, () => { state.node = c.next; render(); });
+    if (c.need) b.className = 'told';
+    return b;
+  }));
+  $('.choices').classList.toggle('many', choices.length > 2);
+  if (node.note) $('.line').append(Object.assign(document.createElement('small'), { textContent: '手帳に書いた' }));
+
+  $('.memo').replaceChildren(...(saved.notes.length ? saved.notes.map((id) => {
+    const li = document.createElement('li');
+    li.textContent = guests[id].note;
+    return li;
+  }) : [Object.assign(document.createElement('li'), { textContent: 'まだ何も書いていない' })]));
 }
 
-// 見本の切り替え。本番の画面には出さないので、場所を取らないよう重ねて表示する。
-const toggle = $<HTMLButtonElement>('.toggle');
-toggle.addEventListener('click', () => {
-  const panel = $<HTMLElement>('.panel');
-  panel.hidden = !panel.hidden;
-  toggle.setAttribute('aria-expanded', String(!panel.hidden));
-});
+// 見本の切り替えと手帳。場所を取らないよう重ねて表示し、開くのはどちらか一つ。
+const sheets = [['.sample', '.panel:not(.notebook)'], ['.pocket', '.notebook']].map(([b, p]) =>
+  [$<HTMLButtonElement>(b), $<HTMLElement>(p)] as const);
+for (const [toggle, panel] of sheets) {
+  toggle.addEventListener('click', () => {
+    const open = panel.hidden;
+    for (const [b, p] of sheets) {
+      p.hidden = p !== panel || !open;
+      b.setAttribute('aria-expanded', String(!p.hidden));
+    }
+  });
+}
 
 render();

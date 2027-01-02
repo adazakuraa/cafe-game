@@ -1,98 +1,35 @@
+// 脚本(scripts.ts)を、画面でたどる会話の形にする。
 import type { Expr, GuestId } from '../art/figures';
+import { scripts, type Say, type Script } from './scripts';
 
-export type Node = { expr: Expr; line: string; choices: [label: string, next: string][] };
-export type Guest = {
-  name: string;
-  color: string;
-  role: string;
-  basis: string;
-  nodes: Record<string, Node>;
-};
+export type Choice = { label: string; next: string; need?: GuestId; done?: boolean };
+export type Node = { expr: Expr; line: string; choices: Choice[]; note?: boolean; finish?: boolean };
+export type Guest = Pick<Script, 'name' | 'color' | 'role' | 'note'> & { event: { title: string; need: GuestId }; nodes: Record<string, Node> };
 
-const back: [string, string][] = [['はじめに戻る', 'start']];
+const face = { n: 'normal', s: 'smile', u: 'surprise' } as const;
+const node = ([f, line]: Say, choices: Choice[], more: Partial<Node> = {}): Node => ({ expr: face[f], line, choices, ...more });
+const back: Choice[] = [{ label: 'ほかの話をする', next: 'start' }];
 
-// 見本の会話。本番の脚本ではない。
-const first: Record<'yuno' | 'theo' | 'bald', Guest> = {
-  yuno: {
-    name: 'ユノ',
-    color: '#6e2f5c',
-    role: '豆を畏れる人',
-    basis: '古代ピタゴラス教団の豆の禁忌',
-    nodes: {
-      start: { expr: 'normal', line: 'お茶を。それと、その焙煎機を私から遠ざけてくださる?', choices: [['豆がお嫌いですか', 'a'], ['黙って遠ざける', 'b']] },
-      a: { expr: 'surprise', line: '嫌い? いいえ。畏れているの。豆の中には、まだ生まれていない誰かがいるかもしれないでしょう。', choices: back },
-      b: { expr: 'smile', line: '理由を聞かない人は久しぶり。……聞いてもよかったのよ。', choices: back },
-    },
-  },
-  theo: {
-    name: 'テオ',
-    color: '#47602c',
-    role: '植物学の院生',
-    basis: '植物分類学と栽培の知識',
-    nodes: {
-      start: { expr: 'smile', line: 'すみません、この鉢、隣の席に座らせてもいいですか。日が当たるので。', choices: [['何を育てているんですか', 'a'], ['お連れ様にもお水を?', 'b']] },
-      a: { expr: 'normal', line: 'コーヒーの苗です。ちなみにコーヒー豆って、豆じゃないんですよ。あれは木の実の中の種で。', choices: back },
-      b: { expr: 'surprise', line: 'いいんですか! じゃあ、ぬるめで。この子、熱いのは苦手で。', choices: back },
-    },
-  },
-  bald: {
-    name: 'バルド',
-    color: '#2c4763',
-    role: '時計職人',
-    basis: '刹那滅・機会原因論(世界は瞬間ごとに生じる)',
-    nodes: {
-      start: { expr: 'normal', line: '砂時計は要らんよ。わしの見立てでは、時間は流れておらん。', choices: [['では、時計は何を測るんですか', 'a'], ['お急ぎではないんですね', 'b']] },
-      a: { expr: 'surprise', line: 'それよ。世界は一瞬ごとに作り直されとる。時計が測っとるのは、その回数かもしれん。', choices: back },
-      b: { expr: 'smile', line: '急ぐ? 次の瞬間のわしは別人だ。遅刻の責任は、あいつに取らせる。', choices: back },
-    },
-  },
-};
-
-// 顔ぶれの残り。一人につき一往復の見本。
-// id|名前|色|立場|詳しいこと|表情|ひと言|店員の返し|表情|客の返事
-const rows = `
-mina|ミナ|#5a86a8|主婦|数学|normal|家計簿の余白が足りなくて。紙ナプキン、一枚いただける?|何を書くんですか|smile|素数よ。誰にも言っていないの。割れない数って、眺めていると落ち着くのよ。
-ren|レン|#5c5c66|浪人生|物理|normal|この角砂糖が光の速さで落ちたら、と考えていて。あ、注文まだでした。|落ちたらどうなるんですか|surprise|店が無事では済みません。……でも、試験にこういう問題は出ないんです。
-hal|ハル|#6a6a34|引退した鉱山技師|地学|smile|勘定の代わりじゃないが、この石を置いていくよ。いい縞だろう。|どこの石ですか|normal|もう無い山のだ。削られて、今は道になっとる。
-kai|カイ|#1e6a74|会社勤めの技師|IT全般|normal|注文は一件ずつ受けるんですね。待ち行列は詰まりませんか。|今日は空いています|smile|いい設計です。詰まる前に人が帰れる仕組みは、なかなか作れません。
-souma|ソウマ|#4a5a70|町医者|医学|normal|一番苦いのを。眠気覚ましじゃない、舌を起こすんだ。|お疲れですね|normal|治せない相手にかける言葉だけは、どの本にも載っとらん。
-shiori|シオリ|#6e6a2c|古本の行商|民俗学と神話|smile|ねえ、この町で夜に口笛を吹くと何が来るか、知ってる?|何が来るんですか|surprise|地区ごとに違うの! 蛇、泥棒、亡くなった叔父さん。面白いでしょう。
-tokiwa|トキワ|#6e4c2e|元教師|日本史と世界史|smile|茶の一杯にも長い歴史があってな。少々長くなるが、よいかね。|どうぞ|normal|教壇でもこうして話した。……中には、間違えて教えたこともあったろう。
-aria|アリア|#473478|流しの演奏家|音楽|normal|この店の湯の沸く音、少し高いのね。悪くないわ。|曲になりますか|smile|なるかもしれない。しばらく何も書けていないけれど。
-ruka|ルカ|#3a3540|看板描き|建築と美術|normal|そのカーテンの赤、壁の緑とよく喧嘩してる。嫌いじゃないがね。|絵をお描きになるんですか|surprise|看板だ。……あれを作品と呼ぶ奴がいたら、顔を見てみたい。
-gen|ゲン|#2e4268|警察官|法律|normal|非番だ。非番だが、店先の自転車はどなたのかな。|お堅いですね|normal|決まりは人を守るためにある。そのはずなんだがな。
-madoka|マドカ|#7a5a68|保険の外交員|心理学|smile|あなた、今日は左のカップから拭いたでしょう。何かあった?|よく見ていますね|normal|人のことならね。自分が何を飲みたいのかは、さっぱり。
-kuramoto|クラモト|#8a6a34|元銀行員の聴講生|経済学|smile|この一杯の値段、いい所で交わっておりますな。需要と供給の線が。|図にするんですか|normal|何でもしますとも。……図に出てこなかった店のことは、忘れられませんが。
-irene|イレーネ|#34604a|翻訳者|言語学と人工言語|smile|さっきの「いらっしゃい」、語尾が少し眠そうでした。書き留めても?|どうぞ|normal|ありがとう。私の作った言語では、挨拶が天気で変わるの。話すのは私だけだけど。
-kotoha|コトハ|#a87a18|辞書の手伝い|言葉|smile|「お冷や」! いま「お冷や」とおっしゃいましたね。カードに書きます。|集めているんですか|normal|はい。でも一語だけ、何年も語釈が書けないカードがあって。
-noboru|ノボル|#1e606c|旅の添乗員|地理と世界遺産|smile|絵はがきをどうぞ。そこの段々畑は、人の手だけで積んだそうです。|ご出身はどちらですか|surprise|それがですね。帰る町が、ぱっと出てこないんです。
-sae|サエ|#2e4268|区役所の職員|政治学と社会学|normal|窓口の外では、どの「世界の成り立ち」の説にも肩入れしません。|お仕事は大変ですか|normal|届け出を受け付けるたび、思うんです。選ばせる側は、誰が選んだのかと。
-fuu|フウ|#28335a|灯台守|気象|normal|……夜半から降る。傘立てを出しておくといい。|どうして分かるんですか|smile|雲の底と、膝。二つ合えば、まず降る。
-riku|リク|#c06020|長距離走の選手|体の使い方|normal|水を一杯。走ってないんですけど、癖で。|走らないんですか|surprise|走る理由が、どこかに行っちゃって。探し方も分からないんです。
-yoshio|ヨシオ|#6a6a72|会社員|特になし|normal|コーヒーを。普通のでいいです。普通ので。|普通とは?|smile|さあ。でも、そんなに考え込むことなんですか、それ。
-nagi|ナギ|#9a8c6c|客|人の言葉を覚えている|normal|おまかせで。|苦いのと甘いの、どちらが?|normal|おまかせで。……前の席の人は「苦いのは正直だ」と言っていました。
-leon|レオン|#62223e|詩人(自称)|自分|smile|喜びたまえ。私が来た。この席は後に記念の席となる。|どんな詩を書くんですか|surprise|聞いてくれるのか? 聞いてくれるのか! ……実は、最後まで聞かれたことがない。
-tsumugi|ツムギ|#30385a|女学生|空想の地図|smile|ここは地図でいうと「忘れ潮の港」の三番地。ご存じでした?|詳しく教えてください|normal|昨日できた町なの。……昨日? もっと前から、あった気もするけれど。
-jin|ジン|#473478|夜勤明け|暗号とパズル|normal|伝票の裏、借ります。解けたら一杯おごってください。作ったのは俺ですが。|解けない問題はありますか|normal|一つだけ。何年も、ここのポケットに入れてます。
-dojima|ドウジマ|#34604a|八百屋|商売と相場|smile|よう! 大根が上がってよ。値札を書き換える手が重いのなんの。|値上げするんですか|surprise|言えるかよ、毎日来る婆さんの顔見て! ……いや、言わなきゃならんのだが。
-shigure|シグレ|#3a3540|写真館の主人|記録の怪しさ|normal|失礼ですが、私たちは本当に前にも会いましたか。|先週いらしたじゃないですか|surprise|その記憶ごと、五分前に出来たのではないと、言い切れますか。
-momo|モモ|#6e4c2e|道具の修繕屋|物の来歴|smile|この匙、いい働きをしてきたのね。ありがとうね。|匙に言ったんですか|normal|聞こえているかもしれないでしょう。だから、捨てられないの。
-kusabi|クサビ|#2e4268|郵便配達員|無限と分割|normal|カップまでの半分まで手を伸ばし、残りの半分まで伸ばし……届きません。|冷めてしまいますよ|surprise|冷めるのにも、無限の段階が要るはずです。急がなくて大丈夫。
-olga|オルガ|#62223e|小道具係|作り物と本物|normal|この世界は仕事が雑ね。見て、あの染み。下請けの仕業よ。|お茶の出来はどうですか|surprise|……困るわ。そこだけ本物みたいに出来がいい。
-itsuki|イツキ|#3462a0|豆腐屋の跡取り|繰り返し|smile|いつもの。この言葉も、何千億回目なんでしょうね。|今日は違うものにしますか|normal|いいえ。何度でも選びたい日が来るまでは、これで。
-hachi|ハチ|#4a6a70|旧型の案内ロボット|蔵書の検索|normal|質問があります。「おいしい」は、どの棚に分類されますか。|飲んで確かめますか|surprise|私には口がありません。しかし、その提案は記録します。考え、かもしれません。
-`.trim().split('\n');
-
-const rest = Object.fromEntries(rows.map((row) => {
-  const [id, name, color, role, basis, expr, line, ask, replyExpr, reply] = row.split('|');
-  const guest: Guest = {
-    name, color, role, basis,
-    nodes: {
-      start: { expr: expr as Expr, line, choices: [[ask, 'a']] },
-      a: { expr: replyExpr as Expr, line: reply, choices: back },
-    },
+function build(s: Script): Guest {
+  const { event } = s;
+  const need = event.need as GuestId;
+  const nodes: Record<string, Node> = {
+    start: node(s.hello, [
+      ...s.topics.map(([label], i) => ({ label, next: `t${i}` })),
+      // 手帳に話があるときだけ出る。済んだら消える
+      { label: event.ask, next: 'e0', need, done: false },
+    ]),
+    t0: node(s.topics[0][1], back),
+    t1: node(s.topics[1][1], back, { note: true }),
   };
-  return [id, guest];
-}));
+  event.beats.forEach((beat, i) => {
+    const last = i === event.beats.length - 1;
+    nodes[`e${i}`] = node(beat, last
+      ? event.choices.map(([label], c) => ({ label, next: `c${c}` }))
+      : [{ label: '……', next: `e${i + 1}` }]);
+  });
+  event.choices.forEach(([, reply], c) => { nodes[`c${c}`] = node(reply, back, { finish: true }); });
+  return { name: s.name, color: s.color, role: s.role, note: s.note, event: { title: event.title, need }, nodes };
+}
 
-export const guests = { ...rest, ...first } as Record<GuestId, Guest>;
+export const guests = Object.fromEntries(Object.entries(scripts).map(([id, s]) => [id, build(s)])) as Record<GuestId, Guest>;

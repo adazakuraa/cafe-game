@@ -26,13 +26,24 @@ export class Pixels {
     return x >= 0 && y >= 0 && x < this.width && y < this.height ? this.data[y * this.width + x] : null;
   }
 
+  private oy = 0;
+
+  /** draw の中で描くものを、下に dy ドットずらす */
+  shift(dy: number, draw: () => void): void {
+    const before = this.oy;
+    this.oy += dy;
+    draw();
+    this.oy = before;
+  }
+
   dot(x: number, y: number, color: string): void {
+    y += this.oy;
     if (x >= 0 && y >= 0 && x < this.width && y < this.height) this.data[y * this.width + x] = color;
   }
 
   /** 左上から光が当たる想定で塗る。edge は下の絵との境目の線。 */
   shape(inside: Inside, [shadow, base, light]: Ramp, edge: string | null = shadow): void {
-    const at = (x: number, y: number) => inside(x + 0.5, y + 0.5);
+    const at = (x: number, y: number) => inside(x + 0.5, y + 0.5 - this.oy);
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         if (at(x, y)) {
@@ -40,9 +51,9 @@ export class Pixels {
           if (!at(x + 3, y + 1)) color = shadow;
           else if (!at(x + 5, y + 2) && (x + y) % 2 === 0) color = shadow;
           else if (!at(x - 2, y - 2)) color = light;
-          this.dot(x, y, color);
+          this.data[y * this.width + x] = color;
         } else if (edge && this.get(x, y) && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) {
-          this.dot(x, y, edge);
+          this.data[y * this.width + x] = edge;
         }
       }
     }
