@@ -64,7 +64,7 @@ const use=(k,id,p)=>window.stage.use(k,id,p);
 
 function wake(){if(!ac)try{ac=new AudioContext()}catch{}ac?.resume?.()}
 let oi=0,S,down=false,last=null,held=false,parts=[],shake=0,prev;
-function start(){S={step:'bean',bean:1,grind:0,turns:0,speed:0,aroma:0,mud:0,temp:1,water:0,wait:0,tempAt:null,steep:0,stir:0,plunge:0,target:0,serve:0,flow:0,perfect:null,shown:null,time:0,said:''};
+function start(){S={step:'bean',bean:1,grind:0,turns:0,speed:0,aroma:0,mud:0,temp:1,water:0,wait:0,tempAt:null,steep:0,stir:0,plunge:0,v:0,moved:0,angle:-1.57,spoon:96,serve:0,flow:0,perfect:null,shown:null,time:0,said:''};
  const o=ORDERS[oi];$('order').innerHTML=`<b style="color:${o.c}">${o.who}</b>「${o.o}」`;$('result').hidden=true;ui()}
 /* 味 = 豆 + 挽き + 湯の温度 + 湯の量 + 浸す時間 + 混ぜ */
 function taste(){const[,bx,by]=BEANS[S.bean];let x=bx,y=by;
@@ -75,10 +75,10 @@ function taste(){const[,bx,by]=BEANS[S.bean];let x=bx,y=by;
 const sense=()=>{const[x,y]=taste();return[x<.2?'すっぱい':x<.4?'明るい酸味':x<.6?'まろやか':x<.8?'ほろ苦い':'苦い',y<.2?'とても軽い':y<.4?'軽やか':y<.6?'ほどよいコク':y<.8?'どっしり':'とろりと重い'].join('・')};
 const STEPS={
  bean:['豆の瓶をタッチして選ぶ。点の出発地が決まる','この豆にする'],
- grind:['ハンドルを指で回して挽く。ほどよい速さだと香りが立つ。速すぎると熱で雑味。長く挽くほど細かく、苦く重くなる','挽き終わり'],
+ grind:['車輪を指で回して挽く。ほどよい速さだと香り✦が立つ。下の目盛りで止め時を決める。粗いほど軽く酸味寄り、細かいほど苦く重い','ここで止める'],
  pour:['長押しで湯を注ぐ。すぐ注ぐと熱くて苦め、少し待つと穏やかで酸味寄り。線より多いと軽くなる','おして注ぐ'],
- steep:['浸すほど苦く重くなる。蓋の上で指を回すとコクが増すが、回しすぎは雑味。頃合いで押しはじめる','押しはじめる'],
- plunge:['指で下へ。押し切るまで抽出は進む。蓋が指に追いつかないほど急ぐと雑味。細挽きほど重い',null],
+ steep:['匙を左右に動かして、浮いた泡の蓋を崩す。混ぜるほどコクが出るが、やりすぎは雑味。浸す時間も味になる','蓋をして押す'],
+ plunge:['指を下へ動かして押し下げる。右の速さを緑の中に。速いと粉が舞って雑味。細挽きほど緑が狭い',null],
  serve:['長押しでマグへ。線でぴたり。はなしても少し落ちる','おして注ぐ'],
  end:['','次の客']};
 function ui(){const[h,b]=STEPS[S.step];$('hint').textContent=h;$('act').textContent=b||'指で下へ押す';$('act').disabled=!b}
@@ -99,11 +99,12 @@ function finish(){const p=taste(),q=ORDERS[oi].g,d=Math.hypot(p[0]-q[0],p[1]-q[1
 const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*192,y:(e.clientY-r.top)/r.height*200}};
 function point(p){
  if(S.step==='bean'){const i=Math.max(0,Math.min(2,Math.floor((p.x-12)/56)));if(i!==S.bean){S.bean=i;tone(500+i*120,.08,'triangle')}}
- if(S.step==='grind'||S.step==='steep'){const cx=96,cy=S.step==='grind'?74:60,a=Math.atan2(p.y-cy,p.x-cx);
-  if(last!==null){let d=a-last;while(d>Math.PI)d-=6.283;while(d<-Math.PI)d+=6.283;const t=Math.abs(d)/6.283;
-   if(S.step==='grind'){S.turns+=t;S.speed+=t;S.grind=clamp(S.grind+t*.11);if(now_('gr',.07))hiss(.08,800-S.grind*500,.13)}else{S.stir+=t;if(S.stir>2.5)S.mud+=t*.22;if(now_('st',.14))hiss(.12,700,.08)}}
+ if(S.step==='grind'){const a=Math.atan2(p.y-92,p.x-96);S.angle=a;
+  if(last!==null&&S.grind<1){let d=a-last;while(d>Math.PI)d-=6.283;while(d<-Math.PI)d+=6.283;const t=Math.abs(d)/6.283;S.turns+=t;S.speed+=t;S.grind=clamp(S.grind+t*.11);if(now_('gr',.07))hiss(.08,800-S.grind*500,.13)}
   last=a}
- if(S.step==='plunge')S.target=clamp(Math.max(S.target,(p.y-30)/105))}
+ if(S.step==='steep'){S.spoon=clamp(p.x,76,116);if(last!==null){const t=Math.abs(S.spoon-last)/90;S.stir+=t;if(S.stir>2.5)S.mud+=t*.22;if(t>.02&&now_('st',.14))hiss(.12,700,.08)}last=S.spoon}
+ if(S.step==='plunge'){if(last!==null&&p.y>last){const t=(p.y-last)/90;S.plunge=Math.min(1,S.plunge+t);S.moved+=t}last=p.y}}
+const limit=()=>.62-.3*S.grind;
 cv.addEventListener('pointerdown',e=>{wake();down=true;last=null;cv.setPointerCapture(e.pointerId);point(pos(e))});
 cv.addEventListener('pointermove',e=>{if(down)point(pos(e))});
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>{down=false;last=null});
@@ -117,8 +118,10 @@ function update(dt){S.time+=dt;S.speed*=Math.exp(-dt*3);
   if(held){if(S.tempAt===null)S.tempAt=S.temp;S.water=Math.min(1,S.water+dt*.3);S.wait=0;if(now_('pr',.07))hiss(.1,1200+S.water*1800,.06)}else if(S.water>.2){S.wait+=dt;if(S.wait>.9)go('steep')}
   if(S.water>=1)go('steep')}
  if(S.step==='steep'||S.step==='plunge'){S.steep=Math.min(12,S.steep+dt);if(now_('tk',1))tone(500,.03,'square',.02);if(S.steep>=12)S.mud+=dt*.06}
- if(S.step==='plunge'){const max=.62-.36*S.grind,lead=S.target-S.plunge;if(lead>.22){S.mud+=dt*(lead-.22)*.9;shake=.08;if(now_('bu',.1))hiss(.12,300,.14)}
-  if(lead>0){S.plunge=Math.min(1,S.plunge+Math.min(lead,max*dt));if(now_('pl',.14))hiss(.16,500,.05)}if(S.plunge>=.995)go('serve')}
+ if(S.step==='plunge'){const k=1-Math.exp(-dt*7);S.v+=(S.moved/dt-S.v)*k;S.moved=0;
+  if(S.v>limit()){S.mud+=dt*(S.v-limit())*.7;shake=.08;if(now_('bu',.1))hiss(.12,300,.14);parts.push({x:70+Math.random()*52,y:70,vy:-30,l:.5,c:'smoke'})}
+  else if(S.v>.03&&now_('pl',.14))hiss(.16,500,.05);
+  if(S.plunge>=.995)go('serve')}
  if(S.step==='serve'){if(held)S.flow=Math.min(1,Math.max(.3,S.flow+dt*.9));else S.flow*=Math.exp(-dt/.14);
   S.serve+=S.flow*dt*.36;if(S.flow>.05&&now_('sv',.05))tone(240+S.serve*800,.08,'sine',.05);
   if(S.serve>1.03||(!held&&S.serve>.05&&S.flow<.05))finish()}}
@@ -127,37 +130,25 @@ function draw(){window.stage.begin(0);g.setTransform(4,0,0,4,0,0);g.clearRect(0,
  const s=S.step,col=COL[S.bean],brew=mix('#c08a50',col,.25+S.steep/14);
  const overlay=[];
  if(s==='bean')for(let i=0;i<3;i++){const x=40+i*56,on=S.bean===i;use('jar',i,{x,y:on?144:152,z:on?14:0});overlay.push(()=>txt(BEANS[i][0],x,174,on?'#fff1b0':'#e8d2a8',10))}
- if(s==='grind'){use('mill',0,{turn:S.turns,fine:S.grind,col});overlay.push(()=>{
-   const rate=S.speed*3;R(46,172,100,6,'#000a');R(46+100*.17,173,100*.55,4,'#8fd46a');R(46+100*.74,173,100*.26,4,'#c0503a');R(46+clamp(rate/3.5)*100,170,2,10,'#fff1b0');txt('回す速さ',96,189);
-   txt(S.grind<.33?'粗挽き':S.grind<.67?'中挽き':'細挽き',96,164,'#fff1b0',10)})}
+ if(s==='grind'){use('wheelmill',0,{angle:S.angle,fine:S.grind,col});overlay.push(()=>{
+   const z=S.grind<.33?0:S.grind<.67?1:2;['粗挽き','中挽き','細挽き'].forEach((n,i)=>{R(27+i*46,174,45,7,i===z&&S.turns>.5?'#d9a94e':'#000a');txt(n,49+i*46,192,i===z&&S.turns>.5?'#fff1b0':'#b89a72',9)});
+   R(27+S.grind*136,171,2,13,'#fff');
+   if(S.speed*3>2.6)txt('速すぎて熱を持つ!',96,30,'#ff9c7a',11);if(S.grind>=1)txt('挽ききった',96,30,'#fff1b0',11)})}
  if(s==='pour'){use('press',0,{water:S.water,col:brew,crust:S.water*14,push:null});use('kettle',0,{x:140,y:held?40:58,z:0});
    if(held){use('stream',0,{x:103,y:9+(held?0:18),len:Math.max(4,139-S.water*86),w:1.6,col:'#cfeef5',t:S.time})}
    else if(now_('ks',.06+(1-S.temp)*.7))parts.push({x:104,y:32,vy:-22,l:.9,c:'steam'});
    overlay.push(()=>{const y=148-.75*86;g.setLineDash([3,3]);g.strokeStyle='#b9f08c';g.beginPath();g.moveTo(56,y);g.lineTo(136,y);g.stroke();g.setLineDash([]);
     R(14,60,6,88,'#000a');R(15,61+86*(1-S.temp),4,86*S.temp,mix('#6aa0ff','#ff6a3a',S.temp));txt('湯の熱さ',18,158,'#efe4c8',8)})}
- if(s==='steep'||s==='plunge'){use('press',0,{water:S.water,col:brew,crust:s==='steep'?Math.max(3,12-S.stir*4):3,push:S.plunge});
+ if(s==='steep'||s==='plunge'){use('press',0,{water:S.water,col:brew,crust:s==='steep'?Math.max(1,13-S.stir*5):2,push:s==='plunge'?S.plunge:null});
+   if(s==='steep'){const y=148-S.water*86;use('spoon',0,{x:S.spoon,y:y+7,z:6,tilt:(96-S.spoon)/90})}
    if(s==='steep'&&now_('ss',.3))parts.push({x:80+Math.random()*32,y:46,vy:-14,l:1,c:'steam'});
    overlay.push(()=>{txt(`${S.steep.toFixed(1)}秒`,24,110,S.steep>10?'#ff9c7a':'#efe4c8',11);
-    if(s==='steep')txt(S.stir<.5?'指で回して混ぜる':S.stir<2.5?'コクが出てきた':'かき回しすぎ!',96,172,S.stir>2.5?'#ff9c7a':'#fff1b0',9);
-    else{const y=62+S.target*82;R(140,y-1,14,2,'#fff1b0');txt('指',160,y+3,'#fff1b0',8);if(S.target-S.plunge>.22)txt('急ぎすぎ!',96,172,'#ff9c7a',12)}})}
- if(s==='serve'||s==='end'){if(s==='serve'){use('press',0,{x:40,water:S.water*(1-S.serve*.5),col:brew,crust:3,push:1});}
-   const mx=s==='end'?96:132,level=Math.min(1,S.serve);
-   overlay.push(()=>{const top=100,rx=40,ry=22,depth=40,bot=160;
-    const oval=(y,a,b)=>{g.beginPath();g.ellipse(mx,y,a,b,0,0,6.3)};
-    oval(bot+12,rx+6,9);g.fillStyle='#0006';g.fill();
-    g.strokeStyle='#1c0d07';g.lineWidth=13;g.beginPath();g.ellipse(mx+rx,top+28,15,20,0,-1.7,1.7);g.stroke();g.strokeStyle='#d9d0bc';g.lineWidth=10;g.stroke();
-    const side=g.createLinearGradient(mx-rx,0,mx+rx,0);side.addColorStop(0,'#cfc4ac');side.addColorStop(.35,'#f6f0e0');side.addColorStop(1,'#a89c85');
-    g.beginPath();g.moveTo(mx-rx,top);g.lineTo(mx-rx,bot-8);g.quadraticCurveTo(mx-rx,bot+10,mx,bot+11);g.quadraticCurveTo(mx+rx,bot+10,mx+rx,bot-8);g.lineTo(mx+rx,top);g.closePath();
-    g.fillStyle=side;g.fill();g.strokeStyle='#1c0d07';g.lineWidth=1.2;g.stroke();
-    g.strokeStyle='#6e2f5c';g.lineWidth=5;g.beginPath();g.ellipse(mx,top+34,rx-.5,ry*.5,0,0,Math.PI);g.stroke();
-    oval(top,rx,ry);g.fillStyle='#f6f0e0';g.fill();g.strokeStyle='#1c0d07';g.lineWidth=1.2;oval(top,rx,ry);g.stroke();
-    g.save();oval(top,rx-4,ry-3);g.clip();
-    const inner=g.createLinearGradient(0,top-ry,0,top+ry);inner.addColorStop(0,'#9d917c');inner.addColorStop(1,'#ded5c0');g.fillStyle=inner;g.fillRect(mx-rx,top-ry,rx*2,ry*2);
-    const sy=top+depth*(1-level);
-    if(level>0){oval(sy,rx-4,ry-3);g.fillStyle=brew;g.fill();g.strokeStyle='#d9a566';g.lineWidth=2;g.stroke()}
-    if(s==='serve'){g.setLineDash([4,3]);g.strokeStyle='#ff4a2c';g.lineWidth=1.6;oval(top+depth*.2,rx-4,ry-3);g.stroke();g.setLineDash([])}
-    g.restore();
-    if(s==='serve'&&S.flow>.05){const end=Math.min(sy,top+ry-4);R(mx-S.flow*2,50,1+S.flow*4,end-50,'#6a3418')}});
+    if(s==='steep')txt(S.stir<.5?'← 匙で混ぜる →':S.stir<2.5?'コクが出てきた':'かき回しすぎ!',96,172,S.stir>2.5?'#ff9c7a':'#fff1b0',10);
+    else{const max=1.2,lim=limit(),fast=S.v>lim;R(164,54,9,96,'#000a');R(165.5,150-96*lim/max,6,96*lim/max,'#8fd46a');R(165.5,54,6,96*(1-lim/max),'#c0503a');R(160,149-96*Math.min(1,S.v/max),17,2.5,'#fff');txt('速さ',168,162,'#efe4c8',9);
+     txt(fast?'速すぎ!':'↓ 押し下げる',96,172,fast?'#ff9c7a':'#fff1b0',fast?13:10)}})}
+ if(s==='serve'||s==='end'){const mx=s==='end'?96:132,level=Math.min(1,S.serve);
+   if(s==='serve'){use('press',0,{x:40,water:S.water*(1-level*.5),col:brew,crust:2,push:1});if(S.flow>.05)use('stream',0,{x:mx,y:62,len:Math.max(4,86-level*55),w:.5+S.flow*2.4,col:brew,t:S.time})}
+   use('mug',0,{x:mx,y:152,fill:level,col:brew,target:s==='serve'});
    if(now_('ev',.2))parts.push({x:mx,y:86,vy:-18,l:1.2,c:'steam'})}
  window.stage.end();
  overlay.forEach(f=>f());

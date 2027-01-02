@@ -233,8 +233,7 @@ const MAKE = {
     const prof = [[0, 0], [20, 0], [22, 3], [22, 48], [17, 55], [17, 60]];
     seed = 20 + i;
     const b = beans(150, () => { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * 17.5; return [Math.cos(a) * d, 4 + rnd() * 38, Math.sin(a) * d, 5]; }, ROAST[i]);
-    const plate = mesh(new THREE.BoxGeometry(30, 8, 1), brass, 0, 20, 22.6);
-    return group(b, lathe(prof, glassMat), cyl(18.5, 18.5, 7, darkWood, 0, 63, 0), ring(18, 1, brass, 60), plate);
+    return group(b, lathe(prof, glassMat), cyl(18.5, 18.5, 7, darkWood, 0, 63, 0), ring(18, 1, brass, 60));
   },
   cup() {
     const saucer = lathe([[0, 1], [19, 1], [31, 5.5], [33, 6], [31, 3.6], [20, -0.5], [0, -0.5]], china);
@@ -283,6 +282,49 @@ const MAKE = {
       pile.visible = turn > 0.2;
       const s = 1.5 - fine * 0.9; pile.scale.set(1, s, 1);
     };
+    return g;
+  },
+  /* 正面の車輪を回すミル。車輪は画面と平行なので、指の円とそのまま重なる */
+  wheelmill() {
+    const iron = std(0x2b2422, { metalness: 0.7, roughness: 0.45 });
+    const body = group(mesh(new THREE.BoxGeometry(56, 46, 30), darkWood, 0, 26, -26), mesh(new THREE.BoxGeometry(66, 6, 40), darkWood, 0, 3, -26),
+      mesh(new THREE.BoxGeometry(32, 14, 2), knobWood, 0, 15, -10), mesh(new THREE.SphereGeometry(2.6, 16, 10), brass, 0, 15, -8),
+      lathe([[0, 49], [16, 49], [18, 53], [14, 58], [24, 78], [26, 80]], brass));
+    body.children[4].position.z = -26;
+    seed = 3;
+    const heap = beans(26, () => [rnd() * 32 - 16, 76 + rnd() * 5, -26 + rnd() * 24 - 12, 4], '#5a2a10');
+    const wheel = group(mesh(new THREE.TorusGeometry(32, 2.8, 12, 64), iron), cyl(6, 6, 8, brass, 0, 0, 0),
+      mesh(new THREE.BoxGeometry(64, 3.4, 3), iron), mesh(new THREE.BoxGeometry(3.4, 64, 3), iron),
+      mesh(new THREE.SphereGeometry(7, 24, 16), std(0xb5552a, { roughness: 0.4 }), 32, 0, 6));
+    wheel.children[1].rotation.x = Math.PI / 2;
+    wheel.position.y = 60;
+    const pile = grounds(220, 14, '#7a451f'); pile.position.set(50, 0, 6);
+    const g = group(body, heap, wheel, pile);
+    g.set = ({ angle = 0, fine = 0, col }) => {
+      wheel.rotation.z = -angle;
+      heap.material.color.set(col); pile.material.color.set(col);
+      heap.scale.y = 1; heap.visible = fine < 0.98;
+      pile.visible = fine > 0.02; pile.scale.set(0.5 + fine * 0.5, (1.8 - fine) * (0.4 + fine), 0.5 + fine * 0.5);
+    };
+    return g;
+  },
+  spoon() {
+    const bowl = mesh(new THREE.SphereGeometry(6, 20, 14), steel); bowl.scale.set(1, 1.3, 0.45);
+    const stem = cyl(1.4, 1.4, 54, steel, 0, 32, 0);
+    const g = group(bowl, stem, mesh(new THREE.SphereGeometry(3.4, 16, 10), knobWood, 0, 60));
+    g.set = ({ tilt = 0 }) => { g.rotation.z = tilt; };
+    return g;
+  },
+  /* 横から中の量が見える耐熱ガラスのマグ。目標の線も同じ遠近で描く */
+  mug() {
+    const wall = lathe([[0, 0], [24, 0], [27, 4], [27, 60], [28, 61]], glassMat);
+    const base = ring(25, 0.8, glassMat, 3);
+    const handle = mesh(new THREE.TorusGeometry(16, 3.6, 14, 32, Math.PI), glassMat, 27, 31);
+    handle.rotation.z = -Math.PI / 2;
+    const liq = liquid([[23, 4], [25, 8], [25.5, 59]]);
+    const line = ring(27.6, 1.1, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 0.03, 0.01), depthWrite: false }), 4 + 55 * 0.8);
+    const g = group(wall, base, handle, liq, line, ring(27.6, 0.9, glassMat, 60));
+    g.set = ({ fill = 0, col, target }) => { liq.set(Math.min(1, fill), col); line.visible = !!target; };
     return g;
   },
   siphon() {
