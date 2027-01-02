@@ -1,7 +1,7 @@
 /* 店員が手元を見下ろす視点のカウンター。道具は一つの台に並べ、カメラが横に移る。
    座標は台の上が y=0、右が +x、手前が +z。 */
 import { kit, stage } from './stage3d.js';
-import { liquid as makeLiquid, stream as makeStream, drops as makeDrops } from './liquid.js';
+import { liquid as makeLiquid, stream as makeStream, drops as makeDrops, bed as makeBed } from './liquid.js';
 const { THREE, scene, camera, renderer, key, warm, table, wall, MAKE, std, brass, steel, darkWood, knobWood, glassMat, liquidMat, mesh, group, lathe, cyl, ring, liquid, beanGeo, grounds, tex } = kit;
 
 export const VW = 192, VH = 224;
@@ -28,7 +28,7 @@ const cloth = mesh(new THREE.BoxGeometry(190, 0.8, 120), std(0xffffff, { map: cl
 root.add(cloth);
 
 /* ── 豆の瓶 ── */
-export const JARS = [-172, -118, -64].map((x, i) => { const j = MAKE.jar(i); j.position.set(x, 0, -52); root.add(j); return j; });
+export const JARS = [-172, -118, -64].map((x, i) => { const j = MAKE.jar(i); j.position.set(x, 0, -52); root.add(j); j.userData.lid = group(j.children[2], j.children[3]); root.add(j.userData.lid); return j; });
 
 /* ── 箱型の手挽きミル。上のハンドルを水平に回す ── */
 export const MILL = { x: -118, z: 62, r: 38, h: 92 };
@@ -53,7 +53,7 @@ const beanMat = std(0x6a3012, { roughness: 0.4 });
 const mbeans = new THREE.InstancedMesh(beanGeo, beanMat, N);
 mbeans.castShadow = true; mbeans.frustumCulled = false;
 root.add(mbeans);
-const seats = Array.from({ length: N }, (_, i) => { const a = i * 2.4, lvl = i / N, r = Math.sqrt(((i * 37) % N) / N) * (8 + lvl * 13); return { x: Math.cos(a) * r, y: 50 + lvl * 15, z: Math.sin(a) * r, rx: i * 1.3, ry: i * 2.1 }; });
+const seats = Array.from({ length: N }, (_, i) => { const a = i * 2.4, lvl = i / N, r = 6 + Math.sqrt(((i * 37) % N) / N) * (2 + lvl * 9); return { x: Math.cos(a) * r, y: 50 + lvl * 9, z: Math.sin(a) * r, rx: i * 1.3, ry: i * 2.1 }; });
 const o3 = new THREE.Object3D();
 
 /* ── 湯沸かし ── */
@@ -77,14 +77,8 @@ const lid = lathe([[29, 99], [32, 100], [30, 104], [12, 108.5], [0, 109]], steel
 const rod = group(cyl(1.7, 1.7, 100, steel, 0, 50, 0), cyl(26.5, 26.5, 2.4, steel, 0, 0, 0, 48), ring(25.5, 1, brass, 1.4), lathe([[0, 98], [6, 99], [9, 105], [6, 111], [0, 112]], knobWood, 32));
 press.add(vol, pglass, pframe, phandle, lid, rod);
 /* 浮いた粉のかたまり */
-export const CLUMPS = [];
-for (let i = 0; i < 30; i++) {
-  const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 30) * 23;
-  const m = mesh(new THREE.DodecahedronGeometry(6.2, 0), std(0x9a6a40, { roughness: 1, flatShading: true }));
-  m.scale.y = 0.5; m.castShadow = false; m.rotation.y = i;
-  press.add(m);
-  CLUMPS.push({ m, x: Math.cos(a) * r, z: Math.sin(a) * r, wet: 0 });
-}
+export const CLUMPS = Array.from({ length: 30 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 30) * 23; return { x: Math.cos(a) * r, z: Math.sin(a) * r, wet: 0 }; });
+const bed = makeBed(26.6, 6); press.add(bed.mesh);
 
 /* ── 砂時計 ── */
 const SAND = new THREE.Vector3(118, 0, -26);
@@ -116,7 +110,7 @@ export function setGuest(canvas) {
 
 /* ── カメラ ── */
 const VIEWS = {
-  bean: [[-118, 18, -4], 470, 42], mill: [[-112, 46, 52], 340, 52], pour: [[42, 50, -14], 430, 44],
+  bean: [[-118, 30, -4], 500, 42], mill: [[-112, 46, 52], 340, 52], pour: [[42, 50, -14], 430, 44],
   press: [[66, 92, 0], 500, 26], serve: [[22, 52, 14], 380, 42], end: [[-24, 34, 0], 520, 20],
 };
 const cam = { t: new THREE.Vector3(...VIEWS.bean[0]), d: VIEWS.bean[1], p: VIEWS.bean[2] };
@@ -157,14 +151,21 @@ function splash(p, y, col, o, r) { const a = Math.random() * 6.28, v = 14 + Math
 export function render(G, dt, t) {
   const ss = G.step;
   stage.begin(0);
-  JARS.forEach((j, i) => { j.position.y += ((ss === 'bean' && G.hover === i ? 8 : 0) - j.position.y) * 0.25; });
+  /* 蓋を外して台に置き、瓶をミルの上で傾け、終わったら戻して蓋をする */
+  const sm = (a, b) => THREE.MathUtils.smoothstep(G.beanT, a, b);
+  JARS.forEach((j, i) => {
+    const on = G.bean === i && G.beanT < 1, o = on ? sm(0, 0.16) * (1 - sm(0.86, 1)) : 0, m = on ? sm(0.14, 0.34) * (1 - sm(0.72, 0.9)) : 0, tip = on ? sm(0.24, 0.4) * (1 - sm(0.68, 0.82)) : 0, x0 = [-172, -118, -64][i];
+    j.position.set(x0 + (MILL.x - x0) * m, m * 120, -52 + m * (MILL.z - 18 - 56 + 52)); j.rotation.x = tip * 1.95;
+    const l = j.userData.lid; l.position.set(x0, -58 * o + Math.sin(Math.min(1, o) * Math.PI) * 46, -52 + o * 40); l.visible = ss !== 'end';
+  });
   /* 豆 */
   beanMat.color.set(kit.ROAST[G.bean ?? 1]);
   const left = Math.ceil(N * (1 - G.ground));
   for (let i = 0; i < N; i++) {
-    const s = seats[i], from = JARS[G.bean ?? 1].position, p = G.bean === null ? 0 : Math.max(0, Math.min(1, G.beanT * 1.6 - (i / N) * 0.9));
-    const e = p * p * (3 - 2 * p), drop = G.ground * 12;
-    o3.position.set(from.x + (MILL.x + s.x - from.x) * e, 62 + (Math.max(49, s.y - drop) - 62) * e + Math.sin(p * Math.PI) * 46, from.z + (MILL.z + s.z - from.z) * e);
+    /* 瓶の口からこぼれ、奥側を通って漏斗に落ち、底から積もる */
+    const s = seats[i], p = G.bean === null ? 0 : Math.max(0, Math.min(1, (G.beanT - 0.36 - (i / N) * 0.34) / 0.13));
+    const sx = MILL.x + Math.cos(i * 5.1) * 9, sz = MILL.z - 17 + Math.sin(i * 3.7) * 4, a = Math.min(1, p / 0.7), b = Math.max(0, (p - 0.7) / 0.3), restY = Math.max(49, s.y - G.ground * 10);
+    o3.position.set(sx + (MILL.x + s.x - sx) * b, p < 0.7 ? 98 - a * a * 34 : 64 + (restY - 64) * b, sz + (MILL.z + s.z - sz) * b);
     o3.rotation.set(s.rx + p * 5 + G.crank * 0.15, s.ry + p * 4, 0); o3.scale.setScalar(p <= 0 || i >= left ? 0 : 4); o3.updateMatrix(); mbeans.setMatrixAt(i, o3.matrix);
   }
   mbeans.instanceMatrix.needsUpdate = true;
@@ -200,12 +201,12 @@ export function render(G, dt, t) {
   brew.u.thin.value.set(['#b9743a', '#a25a28', '#8a4520'][G.bean ?? 1]); brew.u.deep.value.set(c).multiplyScalar(0.8); brew.u.span.value = Math.max(8, vol_); brew.u.foam.value = ss === 'pour' ? 0.9 : done ? 0.5 : 0.9 * (1 - G.plunge * 0.6);
   vol.visible = G.water > 0.02 && ss !== 'end';
   const late = ss === 'press' || ss === 'serve' || ss === 'end';
-  for (const q of CLUMPS) {
-    q.m.visible = (!late || (ss === 'press' && G.plunge < 0.03)) && G.ground >= 1 && (G.beanT >= 1);
-    q.m.position.set(q.x, surfaceY + 1.5 + (G.water > 0.1 ? Math.sin(t * 2 + q.x) * 0.4 : 0), q.z);
-    q.m.material.color.set('#a87748').lerp(new THREE.Color('#4a2712'), q.wet);
-    const puff = 1 + (ss === 'press' ? 0.25 * Math.min(1, G.steep * 3) : 0); q.m.scale.set(puff, 0.55 * puff, puff);
-  }
+  /* 粉の層は、湯に浮いて上がり、押すと網の下について沈む */
+  bed.mesh.visible = G.ground >= 1 && G.beanT >= 1 && ss !== 'serve' && ss !== 'end';
+  bed.mesh.position.y = Math.min(surfaceY + 0.6, surfaceY - G.plunge * (surfaceY - 12)) - 1.6 + (G.water < 0.02 ? 1 : 0);
+  bed.paint(CLUMPS); bed.u.t.value = t; bed.u.bloom.value = THREE.MathUtils.smoothstep(G.water, 0.12, 0.5); bed.u.dark.value = ss === 'press' ? G.steep : 0;
+  bed.u.hit.value.set(hot.p1.x, 0, hot.p1.z); bed.u.amp.value = Math.min(1, brew.slosh.amp);
+  bed.u.dry.value.set(['#b07a48', '#8f5a34', '#6a4028'][G.bean ?? 1]); bed.u.damp.value.set(['#6b4022', '#4f2c18', '#3a2014'][G.bean ?? 1]);
   lid.visible = rod.visible = late; lid.position.y = rod.visible ? (1 - G.lid) * 40 : 0;
   rod.position.y = surfaceY + 2 - G.plunge * (surfaceY - 12) + (1 - G.lid) * 40;
   /* 砂時計 */

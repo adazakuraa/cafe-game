@@ -28,8 +28,6 @@ export function wake() {
     bufs['crack' + i] = make(0.05, (t) => { let v = 0; for (const [a, g, k] of p) if (t > a) v += g * Math.exp(-(t - a) * k); lp += (R() * 2 - 1 - lp) * 0.55; return lp * v; });
     const f = 1500 + R() * 1400; bufs['tick' + i] = make(0.045, (t) => Math.sin(6.283 * f * t) * Math.exp(-t * 210) * 0.5 + (R() * 2 - 1) * Math.exp(-t * 900) * 0.6);
   }
-  loop('burr', rumble, [filt('bandpass', 210, 0.9), filt('peaking', 520, 2, 7)]);
-  loop('grit', white, [filt('bandpass', 2300, 0.7)]);
   loop('mesh', white, [filt('bandpass', 700, 1.1), filt('peaking', 2600, 3, 5)]);
   loop('squash', rumble, [filt('lowpass', 420)]);
   loop('sand', white, [filt('highpass', 5200)]);
@@ -48,7 +46,7 @@ export function hit(kind, f, v = 0.1, at = 0) {
 }
 /* 水に空気の玉ができて鳴る「ぽこ」。小さい玉ほど高い */
 export function bubble(f = 700, v = 0.05) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + R() * 0.02, d = clamp(28 / f, 0.018, 0.09); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.35, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(out); g.connect(room); o.start(t); o.stop(t + d); }
-export const crack = (grind) => shot('crack', 0.35 + R() * 0.45, 0.75 + grind * 0.22 + R() * 0.5, 900 + grind * 500 + R() * 1600, 0.8);
+export const crack = (grind) => shot('crack', 0.6 + R() * 0.6, 0.75 + grind * 0.22 + R() * 0.5, 900 + grind * 500 + R() * 1600, 0.8);
 export const bean = (v = 0.3) => shot('tick', v * 1.2 * (0.5 + R() * 0.5), 0.7 + R() * 0.7);
 /* 毎フレーム呼ぶ。s は いま動いている物の勢い */
 export function flow(s, dt) {
@@ -59,7 +57,6 @@ export function flow(s, dt) {
   if (loops.hot) { level('hot', s.hot * 0.55); glide(loops.hot.nodes[0].frequency, hf); level('cup', s.cup * 0.55); glide(loops.cup.nodes[0].frequency, cf); level('boil', s.boil * 0.55, 0.3); }
   if (R() < s.hot * dt * 26) bubble(hf * (0.8 + R() * 1.5), 0.012 + R() * 0.03);
   if (R() < s.cup * dt * 24) bubble(cf * (0.8 + R() * 1.4), 0.015 + R() * 0.035);
-  const m = clamp(s.mill); level('burr', m * 0.75, 0.03); level('grit', m * 0.035 * (1 + s.grind * 0.5), 0.03); if (loops.burr) glide(loops.burr.nodes[0].frequency, 150 + m * 130);
   const p = clamp(s.press); level('mesh', p * 0.1, 0.04); level('squash', p * 0.6, 0.05); if (loops.mesh) glide(loops.mesh.nodes[0].frequency, 500 + p * 700);
   level('sand', s.sand * 0.006);
 }

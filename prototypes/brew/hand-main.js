@@ -105,7 +105,7 @@ const limit = () => 0.85 - G.plunge * 0.4 - G.grind * 0.07;
 /* ── 進行 ── */
 function update(dt) {
   G.time += dt; if (faceTimer > 0 && (faceTimer -= dt) <= 0) face('normal');
-  if (G.step === 'bean' && G.bean !== null) { G.beanT += dt * 0.95; if (G.beanT > 0.25 && G.beanT < 0.97) for (let n = 0; n < 2; n++) if (Math.random() < dt * 42) { bean(0.5); if (Math.random() < 0.25) hit('metal', 1500 + Math.random() * 900, 0.012); } if (G.beanT >= 1) { G.beanT = 1; go('mill'); } }
+  if (G.step === 'bean' && G.bean !== null) { const was = G.beanT; G.beanT += dt * 0.46; const at = (k) => was < k && G.beanT >= k; if (at(0.15)) hit('wood', 300, 0.09); if (at(0.89)) { hit('wood', 210, 0.12); hit('glass', 1700, 0.02); } if (at(0.98)) { hit('wood', 420, 0.1); hit('glass', 2300, 0.03); } if (G.beanT > 0.44 && G.beanT < 0.84) for (let n = 0; n < 2; n++) if (Math.random() < dt * 42) { bean(0.5); if (Math.random() < 0.25) hit('metal', 1500 + Math.random() * 900, 0.012); } if (G.beanT >= 1) { G.beanT = 1; go('mill'); } }
   if (G.step === 'mill') { let d = G.aim - G.angle; d = Math.atan2(Math.sin(d), Math.cos(d)); G.angle += d * 0.6; if (G.ground >= 1 && G.time > 1.1) go('pour'); }
   if (G.step === 'pour') {
     if (G.time > 0.9 && G.tempAt === null) G.temp = Math.max(0, G.temp - dt * 0.13);
@@ -168,8 +168,8 @@ function overlay() {
 let prev = performance.now();
 function frame(now) {
   let dt = Math.min(0.05, (now - prev) / 1000); prev = now; if (stop > 0) { stop -= dt; dt = 0.0001; } T += dt;
-  update(dt); const turned = G.seen || 0; G.seen = G.turns; G.ms = (G.ms || 0) + ((G.turns - turned) / Math.max(dt, 0.004) / 1.6 - (G.ms || 0)) * Math.min(1, dt * 12);
-  flow({ hot: G.pouring ? 1 : 0, potFill: G.water, cup: G.step === 'serve' ? G.flow : 0, cupFill: G.mug, boil: G.step === 'mill' ? 0.5 : G.step === 'pour' && !G.pouring ? G.temp : 0, mill: G.step === 'mill' ? G.ms : 0, grind: G.grind, press: G.step === 'press' && G.plunge > 0 && G.plunge < 1 ? G.v : 0, sand: G.step === 'press' && G.lid >= 1 && G.timeAt === null ? 1 : 0 }, dt);
+  update(dt);
+  flow({ hot: G.pouring ? 1 : 0, potFill: G.water, cup: G.step === 'serve' ? G.flow : 0, cupFill: G.mug, boil: G.step === 'pour' && !G.pouring ? G.temp : 0, press: G.step === 'press' && G.plunge > 0 && G.plunge < 1 ? G.v : 0, sand: G.step === 'press' && G.lid >= 1 && G.timeAt === null ? 1 : 0 }, dt);
   moveCamera(G.step, dt); render(G, dt, T);
   g.setTransform(4, 0, 0, 4, 0, 0); g.clearRect(0, 0, VW, VH); if (shake > 0) { shake -= dt; g.translate(Math.random() * 3 - 1.5, Math.random() * 3 - 1.5); } $('gl').style.transform = shake > 0 ? `translate(${Math.random() * 5 - 2.5}px,${Math.random() * 5 - 2.5}px)` : '';
   puffs = puffs.filter((p) => (p.l -= dt) > 0);

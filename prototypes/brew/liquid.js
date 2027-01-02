@@ -93,3 +93,26 @@ export function drops(parent, n = 48) {
   return { add(x, y, z, vx, vy, vz, r, col, floor, hit) { const q = p[i]; Object.assign(q, { l: 1.2, x, y, z, vx, vy, vz, r, floor, hit }); m.setColorAt(i, c.set(col)); m.instanceColor.needsUpdate = true; i = (i + 1) % n; },
     update(dt) { p.forEach((q, k) => { if (q.l > 0) { q.l -= dt; q.vy -= 620 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < q.floor && q.vy < 0) { q.l = 0; q.hit?.(q.x, q.z); } } const st = Math.min(1.9, 1 + Math.abs(q.vy) / 260); o.position.set(q.x, q.y, q.z); o.scale.set(q.r / Math.sqrt(st), q.r * st, q.r / Math.sqrt(st)).multiplyScalar(q.l > 0 ? 1 : 0); o.updateMatrix(); m.setMatrixAt(k, o.matrix); }); m.instanceMatrix.needsUpdate = true; } };
 }
+/* 粉の層。乾いた粉 → ぬれて沈んだ色 → 湯に浮いて細かい泡のふくらみ、と一枚のなめらかな面で変わる */
+export function bed(R, H) {
+  const S = 32, data = new Uint8Array(S * S * 4), tx = new THREE.DataTexture(data, S, S); tx.magFilter = tx.minFilter = THREE.LinearFilter;
+  const u = { wet: { value: tx }, R: { value: R }, t: { value: 0 }, bloom: { value: 0 }, dark: { value: 0 }, hit: { value: new THREE.Vector3() }, amp: { value: 0 }, dry: { value: new THREE.Color() }, damp: { value: new THREE.Color() } };
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 48), new THREE.ShaderMaterial({ uniforms: u,
+    vertexShader: 'varying vec3 o,n,w; void main(){ o=position; n=normal; vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
+    fragmentShader: `uniform sampler2D wet; uniform float R,t,bloom,dark,amp; uniform vec3 hit,dry,damp; varying vec3 o,n,w; ${NOISE}
+    void main(){
+      vec2 p=o.xz; float k=texture2D(wet,p/(R*2.)+.5).r, g=ns(p*1.9+o.y*2.3);
+      k=smoothstep(.2,.8,k+(fb(p*.3)-.5)*.25);
+      vec3 c=mix(dry*(.9+g*.2),damp*(.92+g*.16),k);
+      if(n.y<.5){ gl_FragColor=vec4(c*(.72+.18*smoothstep(-2.,2.,o.y)),1.); return; }
+      /* 浮いた層は、細かい泡でほんのり明るい。動きはごくゆっくり */
+      vec2 q=p+vec2(fb(p*.1+t*.05),fb(p*.1-t*.04))*5.; float mar=fb(q*.11), fine=cell(p*1.25).y;
+      vec3 cream=mix(damp*1.25,dry*1.2,smoothstep(.3,.68,mar))*(.95+.08*smoothstep(.0,.3,fine));
+      c=mix(c,cream,bloom*k); c*=1.-dark*.22;
+      float d=length(w.xz-hit.xz);
+      c=mix(c,dry*1.45,amp*smoothstep(7.,2.,d)*.5); c*=1.+amp*bloom*sin(d*1.05-t*15.)*exp(-d*.13)*.2;
+      c*=1.-.25*smoothstep(R-3.,R,length(p));
+      gl_FragColor=vec4(c,1.); }` }));
+  m.castShadow = false;
+  return { mesh: m, u, paint(pts) { for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = ((i + 0.5) / S - 0.5) * 2 * R, z = ((j + 0.5) / S - 0.5) * 2 * R; let a = 0, b = 1e-4; for (const q of pts) { const e = Math.exp(-((x - q.x) ** 2 + (z - q.z) ** 2) / 26); a += e * q.wet; b += e; } data[(j * S + i) * 4] = (a / b) * 255; } tx.needsUpdate = true; } };
+}
